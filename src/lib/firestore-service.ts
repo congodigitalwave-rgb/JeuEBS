@@ -637,7 +637,7 @@ export async function logAdminAction(params: {
   }
 }
 
-export async function fetchAdminDataset(): Promise<{
+export async function fetchAdminDataset(includeInteractions = true): Promise<{
   participants: ParticipantRecord[];
   answers: AnswerRecord[];
   results: GameResultRecord[];
@@ -665,7 +665,7 @@ export async function fetchAdminDataset(): Promise<{
     loadCol('prize_claims'),
     loadCol('administrators'),
     loadCol('audit_logs'),
-    loadCol('interaction_events', 'createdAt', 1000),
+    includeInteractions ? loadCol('interaction_events', 'createdAt', 1000) : Promise.resolve([]),
   ]);
 
   return {

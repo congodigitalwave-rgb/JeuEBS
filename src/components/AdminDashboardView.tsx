@@ -24,6 +24,9 @@ import {
   Activity,
   MessageCircle,
   ExternalLink,
+  Lock,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { auth, googleAuthProvider } from '../lib/firebase.ts';
 import {
@@ -97,6 +100,16 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
   const [eventTypeFilter, setEventTypeFilter] = useState<'ALL' | InteractionEventType>('ALL');
   const [interactionCountryFilter, setInteractionCountryFilter] = useState('ALL');
 
+  // Statistics password gate state (token kept strictly in React memory)
+  const [statsToken, setStatsToken] = useState('');
+  const [statsAuthorized, setStatsAuthorized] = useState(false);
+  const [statsConfigured, setStatsConfigured] = useState<boolean | null>(null);
+  const [statsPasswordInput, setStatsPasswordInput] = useState('');
+  const [statsConfirmInput, setStatsConfirmInput] = useState('');
+  const [showStatsPassword, setShowStatsPassword] = useState(false);
+  const [statsAuthSubmitting, setStatsAuthSubmitting] = useState(false);
+  const [statsAuthError, setStatsAuthError] = useState('');
+
   // New reward form
   const [newRewardTitle, setNewRewardTitle] = useState('');
   const [newRewardDimensions, setNewRewardDimensions] = useState('60 × 40 × 40 cm');
@@ -109,6 +122,29 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
   const [newAdminName, setNewAdminName] = useState('');
   const [newAdminRole, setNewAdminRole] = useState<AdministratorRecord['role']>('moderator');
 
+  const checkStatsAuthStatus = useCallback(async (tokenToCheck?: string) => {
+    try {
+      const resp = await fetch('/api/admin/stats-auth/status', {
+        headers: tokenToCheck ? { Authorization: `Bearer ${tokenToCheck}` } : {},
+      });
+      if (!resp.ok) {
+        setStatsConfigured(true);
+        setStatsAuthorized(false);
+        return;
+      }
+      const json = (await resp.json()) as { configured?: boolean; authorized?: boolean };
+      setStatsConfigured(Boolean(json.configured));
+      setStatsAuthorized(Boolean(json.authorized));
+    } catch {
+      setStatsConfigured(true);
+      setStatsAuthorized(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void checkStatsAuthStatus();
+  }, [checkStatsAuthStatus]);
+
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
@@ -117,39 +153,134 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
     return () => unsub();
   }, []);
 
-  const loadAllAdminData = useCallback(async (currentUser: FirebaseUser) => {
-    setLoadingData(true);
-    setAccessDeniedMsg('');
-    try {
-      await ensureDefaultConfigSeeded(currentUser.uid, currentUser.email || 'admin');
-      const [pub, dataset] = await Promise.all([fetchPublicGameData(), fetchAdminDataset()]);
-      setCampaign(pub.campaign);
-      setBoxes(pub.boxes);
-      setRewards(pub.rewards);
-      setParticipants(dataset.participants);
-      setAnswers(dataset.answers);
-      setResults(dataset.results);
-      setShares(dataset.shares);
-      setClaims(dataset.claims);
-      setAdministrators(dataset.administrators);
-      setAuditLogs(dataset.auditLogs);
-      setInteractions(dataset.interactions || []);
-      onConfigUpdated();
-    } catch (err) {
-      console.error('Admin dataset load failed:', err);
-      setAccessDeniedMsg(
-        'Accès refusé ou droits administrateur insuffisants. Connectez-vous avec un compte administrateur autorisé.',
-      );
-    } finally {
-      setLoadingData(false);
-    }
-  }, [onConfigUpdated]);
+  const loadAllAdminData = useCallback(
+    async (currentUser: FirebaseUser, withInteractions = statsAuthorized) => {
+      setLoadingData(true);
+      setAccessDeniedMsg('');
+      try {
+        await ensureDefaultConfigSeeded(currentUser.uid, currentUser.email || 'admin');
+        const [pub, dataset] = await Promise.all([
+          fetchPublicGameData(),
+          fetchAdminDataset(withInteractions),
+        ]);
+        setCampaign(pub.campaign);
+        setBoxes(pub.boxes);
+        setRewards(pub.rewards);
+        setParticipants(dataset.participants);
+        setAnswers(dataset.answers);
+        setResults(dataset.results);
+        setShares(dataset.shares);
+        setClaims(dataset.claims);
+        setAdministrators(dataset.administrators);
+        setAuditLogs(dataset.auditLogs);
+        setInteractions(withInteractions ? dataset.interactions || [] : []);
+        onConfigUpdated();
+      } catch (err) {
+        console.error('Admin dataset load failed:', err);
+        setAccessDeniedMsg(
+          'Accès refusé ou droits administrateur insuffisants. Connectez-vous avec un compte administrateur autorisé.',
+        );
+      } finally {
+        setLoadingData(false);
+      }
+    },
+    [onConfigUpdated, statsAuthorized],
+  );
 
   useEffect(() => {
     if (user && !authLoading) {
-      void loadAllAdminData(user);
+      void loadAllAdminData(user, statsAuthorized);
     }
-  }, [user, authLoading, loadAllAdminData]);
+  }, [user, authLoading, statsAuthorized, loadAllAdminData]);
+
+  const handleStatsLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatsAuthError('');
+    if (!statsPasswordInput) {
+      setStatsAuthError('Veuillez saisir le mot de passe.');
+      return;
+    }
+    setStatsAuthSubmitting(true);
+    try {
+      const resp = await fetch('/api/admin/stats-auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: statsPasswordInput }),
+      });
+      const json = (await resp.json()) as {
+        ok?: boolean;
+        token?: string;
+        error?: string;
+        needsSetup?: boolean;
+      };
+      if (resp.status === 409 && json.needsSetup) {
+        setStatsConfigured(false);
+        setStatsAuthError('Veuillez d’abord définir le mot de passe initial.');
+        return;
+      }
+      if (!resp.ok || !json.token) {
+        setStatsAuthError(json.error || 'Mot de passe incorrect.');
+        return;
+      }
+      setStatsToken(json.token);
+      setStatsAuthorized(true);
+      setStatsConfigured(true);
+      setStatsPasswordInput('');
+    } catch {
+      setStatsAuthError('Impossible de vérifier le mot de passe auprès du serveur.');
+    } finally {
+      setStatsAuthSubmitting(false);
+    }
+  };
+
+  const handleStatsSetup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatsAuthError('');
+    if (statsPasswordInput.trim().length < 4) {
+      setStatsAuthError('Le mot de passe doit contenir au moins 4 caractères.');
+      return;
+    }
+    if (statsPasswordInput !== statsConfirmInput) {
+      setStatsAuthError('Les deux saisies ne correspondent pas.');
+      return;
+    }
+    setStatsAuthSubmitting(true);
+    try {
+      const resp = await fetch('/api/admin/stats-auth/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: statsPasswordInput }),
+      });
+      const json = (await resp.json()) as {
+        ok?: boolean;
+        token?: string;
+        error?: string;
+      };
+      if (!resp.ok || !json.token) {
+        setStatsAuthError(json.error || 'Échec de la configuration du mot de passe.');
+        await checkStatsAuthStatus();
+        return;
+      }
+      setStatsToken(json.token);
+      setStatsAuthorized(true);
+      setStatsConfigured(true);
+      setStatsPasswordInput('');
+      setStatsConfirmInput('');
+    } catch {
+      setStatsAuthError('Impossible d’enregistrer le mot de passe sur le serveur.');
+    } finally {
+      setStatsAuthSubmitting(false);
+    }
+  };
+
+  const handleLockStats = () => {
+    setStatsToken('');
+    setStatsAuthorized(false);
+    setStatsPasswordInput('');
+    setStatsConfirmInput('');
+    setStatsAuthError('');
+    setInteractions([]);
+  };
 
   const handleSignIn = async () => {
     setAccessDeniedMsg('');
@@ -162,6 +293,7 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
   };
 
   const handleSignOut = async () => {
+    handleLockStats();
     await signOut(auth);
   };
 
@@ -437,8 +569,8 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
           </div>
           <h1 className="font-display text-2xl font-bold">Administration EBS Fret Maritime</h1>
           <p className="text-sm text-slate-300 leading-relaxed mt-2 mb-6">
-            Connectez-vous avec votre compte Google administrateur autorisé pour accéder aux
-            statistiques, au paramétrage des 8 boîtes et à la validation des gains.
+            Connectez-vous avec votre compte Google administrateur autorisé pour accéder à
+            l’espace d’administration, au paramétrage des 8 boîtes et à la validation des gains.
           </p>
           {accessDeniedMsg && (
             <p className="text-xs text-[#FCA5A5] mb-4">{accessDeniedMsg}</p>
@@ -454,6 +586,147 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
       </div>
     );
   }
+
+  const renderStatsPasswordGate = () => (
+    <div className="bg-[#061529] text-white border border-white/10 rounded-2xl p-6 sm:p-10 max-w-md mx-auto my-6">
+      <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-[#D4AF37]/15 border border-[#D4AF37]/40 flex items-center justify-center text-[#F5C542]">
+        <Lock className="w-7 h-7" />
+      </div>
+
+      {statsConfigured === null ? (
+        <p className="text-sm text-slate-300 text-center">
+          Vérification du verrouillage des statistiques…
+        </p>
+      ) : !statsConfigured ? (
+        <form onSubmit={handleStatsSetup} className="space-y-4">
+          <div className="text-center">
+            <h2 className="font-display text-xl font-bold">
+              Définir le mot de passe Statistiques
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mt-2">
+              Votre connexion par e-mail est active. Définissez maintenant le mot de passe requis
+              pour consulter la page des statistiques et graphiques.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              Mot de passe Statistiques
+            </label>
+            <div className="relative">
+              <input
+                type={showStatsPassword ? 'text' : 'password'}
+                value={statsPasswordInput}
+                onChange={(e) => setStatsPasswordInput(e.target.value)}
+                placeholder="Saisissez le mot de passe"
+                autoComplete="new-password"
+                className="w-full px-4 py-3 pr-11 rounded-xl bg-[#0B2240] border border-white/15 text-white text-sm focus:outline-none focus:border-[#D4AF37]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowStatsPassword((prev) => !prev)}
+                aria-label={
+                  showStatsPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
+                }
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+              >
+                {showStatsPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              Confirmer le mot de passe
+            </label>
+            <input
+              type={showStatsPassword ? 'text' : 'password'}
+              value={statsConfirmInput}
+              onChange={(e) => setStatsConfirmInput(e.target.value)}
+              placeholder="Confirmez le mot de passe"
+              autoComplete="new-password"
+              className="w-full px-4 py-3 rounded-xl bg-[#0B2240] border border-white/15 text-white text-sm focus:outline-none focus:border-[#D4AF37]"
+            />
+          </div>
+
+          {statsAuthError && (
+            <p className="text-xs text-[#FCA5A5] text-center">{statsAuthError}</p>
+          )}
+
+          <button
+            type="submit"
+            disabled={statsAuthSubmitting}
+            className="w-full py-3.5 px-6 rounded-full bg-[#D4AF37] hover:bg-[#E5C158] disabled:opacity-60 text-[#061529] font-display font-bold text-sm transition-colors cursor-pointer"
+          >
+            {statsAuthSubmitting
+              ? 'Enregistrement…'
+              : 'Enregistrer et ouvrir les statistiques'}
+          </button>
+        </form>
+      ) : (
+        <form onSubmit={handleStatsLogin} className="space-y-4">
+          <div className="text-center">
+            <h2 className="font-display text-xl font-bold">
+              Page Statistiques protégée
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mt-2">
+              Saisissez votre mot de passe pour afficher les graphiques, le suivi des vues,
+              les pays et les numéros WhatsApp collectés.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              Mot de passe Statistiques
+            </label>
+            <div className="relative">
+              <input
+                type={showStatsPassword ? 'text' : 'password'}
+                value={statsPasswordInput}
+                onChange={(e) => setStatsPasswordInput(e.target.value)}
+                placeholder="Entrez le mot de passe"
+                autoComplete="current-password"
+                autoFocus
+                className="w-full px-4 py-3 pr-11 rounded-xl bg-[#0B2240] border border-white/15 text-white text-sm focus:outline-none focus:border-[#D4AF37]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowStatsPassword((prev) => !prev)}
+                aria-label={
+                  showStatsPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
+                }
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+              >
+                {showStatsPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {statsAuthError && (
+            <p className="text-xs text-[#FCA5A5] text-center">{statsAuthError}</p>
+          )}
+
+          <button
+            type="submit"
+            disabled={statsAuthSubmitting}
+            className="w-full py-3.5 px-6 rounded-full bg-[#D4AF37] hover:bg-[#E5C158] disabled:opacity-60 text-[#061529] font-display font-bold text-sm transition-colors cursor-pointer"
+          >
+            {statsAuthSubmitting
+              ? 'Vérification…'
+              : 'Déverrouiller les statistiques'}
+          </button>
+        </form>
+      )}
+    </div>
+  );
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] text-[#0A192F] flex flex-col lg:flex-row">
@@ -504,6 +777,16 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
             <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
             Actualiser les données
           </button>
+          {statsAuthorized && (
+            <button
+              type="button"
+              onClick={handleLockStats}
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs text-slate-300 hover:bg-white/10 cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              Verrouiller les statistiques
+            </button>
+          )}
           <button
             type="button"
             onClick={handleSignOut}
@@ -540,8 +823,10 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
           </div>
         )}
 
-        {/* TAB 1: OVERVIEW */}
-        {activeTab === 'overview' && (
+        {/* TAB 1: OVERVIEW (STATISTIQUES) */}
+        {activeTab === 'overview' && (!statsAuthorized || !statsToken ? (
+          renderStatsPasswordGate()
+        ) : (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
@@ -600,10 +885,12 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
               results={results}
             />
           </div>
-        )}
+        ))}
 
         {/* TAB 1B: ANALYTICS & WHATSAPP DIRECTORY */}
-        {activeTab === 'analytics' && (
+        {activeTab === 'analytics' && (!statsAuthorized || !statsToken ? (
+          renderStatsPasswordGate()
+        ) : (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
@@ -799,7 +1086,7 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
               </div>
             </section>
           </div>
-        )}
+        ))}
 
         {/* TAB 2: PARTICIPANTS */}
         {activeTab === 'participants' && (

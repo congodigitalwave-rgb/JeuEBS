@@ -6,7 +6,10 @@ import { DecodedIdToken } from 'firebase-admin/auth';
 import {
   createGameSession,
   executeGameDraw,
+  getStatsAuthStatusServer,
+  loginStatsPasswordServer,
   resetServerSessionCache,
+  setupStatsPasswordServer,
   trackInteractionServer,
   verifyAdminBearerToken,
   verifyDrawSignaturePayload,
@@ -100,6 +103,29 @@ async function startServer() {
         'accept-language': req.header('accept-language'),
       },
       userAgent: String(req.headers['user-agent'] || ''),
+    });
+    return res.status(result.status).json(result.payload);
+  });
+
+  app.get('/api/admin/stats-auth/status', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(getStatsAuthStatusServer(req.headers.authorization));
+  });
+
+  app.post('/api/admin/stats-auth/setup', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const result = setupStatsPasswordServer({
+      body: req.body,
+      clientIp: getClientIp(req),
+    });
+    return res.status(result.status).json(result.payload);
+  });
+
+  app.post('/api/admin/stats-auth/login', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const result = loginStatsPasswordServer({
+      body: req.body,
+      clientIp: getClientIp(req),
     });
     return res.status(result.status).json(result.payload);
   });

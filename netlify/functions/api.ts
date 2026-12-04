@@ -1,7 +1,10 @@
 import {
   createGameSession,
   executeGameDraw,
+  getStatsAuthStatusServer,
+  loginStatsPasswordServer,
   resetServerSessionCache,
+  setupStatsPasswordServer,
   trackInteractionServer,
   verifyAdminBearerToken,
   verifyDrawSignaturePayload,
@@ -99,6 +102,30 @@ export default async function handler(req: Request): Promise<Response> {
       return jsonResponse(result.payload, result.status);
     } catch {
       return jsonResponse({ error: 'Payload analytique invalide.' }, 400);
+    }
+  }
+
+  if (req.method === 'GET' && route === '/admin/stats-auth/status') {
+    return jsonResponse(getStatsAuthStatusServer(req.headers.get('authorization')));
+  }
+
+  if (req.method === 'POST' && route === '/admin/stats-auth/setup') {
+    try {
+      const body = await req.json();
+      const result = setupStatsPasswordServer({ body, clientIp });
+      return jsonResponse(result.payload, result.status);
+    } catch {
+      return jsonResponse({ error: 'Requête invalide.' }, 400);
+    }
+  }
+
+  if (req.method === 'POST' && route === '/admin/stats-auth/login') {
+    try {
+      const body = await req.json();
+      const result = loginStatsPasswordServer({ body, clientIp });
+      return jsonResponse(result.payload, result.status);
+    } catch {
+      return jsonResponse({ error: 'Requête invalide.' }, 400);
     }
   }
 

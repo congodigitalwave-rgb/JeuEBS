@@ -667,3 +667,215 @@ export function trackInteractionServer(params: {
     },
   };
 }
+
+// Statistics & Admin Dashboard Passcode Gate
+let claimedStatsCredential: { salt: string; hash: string } | null = null;
+const statsAuthRateLimits = new Map<string, { count: number; resetAt: number }>();
+
+function getEnvStatsPassword(): string {
+  return (process.env.STATS_ADMIN_PASSWORD || '').trim();
+}
+
+function getStatsAuthMode(): 'env' | 'claimed' | 'unclaimed' {
+  if (getEnvStatsPassword().length > 0) return 'env';
+  if (claimedStatsCredential !== null) return 'claimed';
+  return 'unclaimed';
+}
+
+function getStatsCredentialVersion(): string {
+  const mode = getStatsAuthMode();
+  if (mode === 'env') {
+    return crypto
+      .createHash('sha256')
+      .update(`env:${getEnvStatsPassword()}`)
+      .digest('hex')
+      .slice(0, 16);
+  }
+  if (mode === 'claimed' && claimedStatsCredential) {
+    return crypto
+      .createHash('sha256')
+      .update(`claimed:${claimedStatsCredential.hash}`)
+      .digest('hex')
+      .slice(0, 16);
+  }
+  return 'unclaimed';
+}
+
+function isStatsAuthRateLimited(clientIp: string): boolean {
+  const ipHash = hashValue(clientIp);
+  const now = Date.now();
+  const entry = statsAuthRateLimits.get(ipHash);
+  if (!entry || now > entry.resetAt) {
+    statsAuthRateLimits.set(ipHash, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    return false;
+  }
+  if (entry.count >= 10) {
+    return true;
+  }
+  entry.count += 1;
+  return false;
+}
+
+function signStatsToken(): { token: string; expiresAt: number } {
+  const expiresAt = Date.now() + 4 * 60 * 60 * 1000;
+  const payload = {
+    scope: 'stats_admin',
+    v: getStatsCredentialVersion(),
+    exp: expiresAt,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', DRAW_SIGNING_SECRET).update(encoded).digest('hex');
+  return { token: `${encoded}.${sig}`, expiresAt };
+}
+
+export function verifyStatsBearerToken(authHeader: string | undefined | null): boolean {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
+  const token = authHeader.slice('Bearer '.length).trim();
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [encoded, sig] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', DRAW_SIGNING_SECRET)
+    .update(encoded)
+    .digest('hex');
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expectedBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return false;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
+      scope?: string;
+      v?: string;
+      exp?: number;
+    };
+    if (!parsed || parsed.scope !== 'stats_admin') return false;
+    if (typeof parsed.exp !== 'number' || Date.now() > parsed.exp) return false;
+    if (parsed.v !== getStatsCredentialVersion()) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function getStatsAuthStatusServer(authHeader: string | undefined | null): {
+  configured: boolean;
+  mode: 'env' | 'claimed' | 'unclaimed';
+  authorized: boolean;
+} {
+  const mode = getStatsAuthMode();
+  return {
+    configured: mode !== 'unclaimed',
+    mode,
+    authorized: mode !== 'unclaimed' && verifyStatsBearerToken(authHeader),
+  };
+}
+
+export function setupStatsPasswordServer(params: {
+  body: any;
+  clientIp: string;
+}): { status: number; payload: Record<string, any> } {
+  if (isStatsAuthRateLimited(params.clientIp)) {
+    return {
+      status: 429,
+      payload: { error: 'Trop de tentatives. Veuillez patienter quelques minutes.' },
+    };
+  }
+
+  if (getStatsAuthMode() !== 'unclaimed') {
+    return {
+      status: 403,
+      payload: { error: 'Le mot de passe d’accès aux statistiques est déjà configuré.' },
+    };
+  }
+
+  const password = params.body?.password;
+  if (
+    typeof password !== 'string' ||
+    password.trim().length < 4 ||
+    password.length > 128
+  ) {
+    return {
+      status: 400,
+      payload: { error: 'Veuillez saisir un mot de passe valide (au moins 4 caractères).' },
+    };
+  }
+
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  claimedStatsCredential = { salt, hash };
+
+  statsAuthRateLimits.delete(hashValue(params.clientIp));
+  const { token, expiresAt } = signStatsToken();
+  return {
+    status: 200,
+    payload: {
+      ok: true,
+      token,
+      expiresAt,
+      mode: 'claimed',
+    },
+  };
+}
+
+export function loginStatsPasswordServer(params: {
+  body: any;
+  clientIp: string;
+}): { status: number; payload: Record<string, any> } {
+  if (isStatsAuthRateLimited(params.clientIp)) {
+    return {
+      status: 429,
+      payload: {
+        error: 'Trop de tentatives infructueuses. Veuillez réessayer dans 15 minutes.',
+      },
+    };
+  }
+
+  const mode = getStatsAuthMode();
+  if (mode === 'unclaimed') {
+    return {
+      status: 409,
+      payload: {
+        error: 'Aucun mot de passe configuré pour le moment.',
+        needsSetup: true,
+      },
+    };
+  }
+
+  const password = params.body?.password;
+  if (typeof password !== 'string' || password.length === 0 || password.length > 128) {
+    return { status: 400, payload: { error: 'Veuillez saisir votre mot de passe.' } };
+  }
+
+  let matched = false;
+  if (mode === 'env') {
+    const envPass = getEnvStatsPassword();
+    const cmpSalt = crypto.randomBytes(16);
+    const suppliedKey = crypto.scryptSync(password, cmpSalt, 64);
+    const expectedKey = crypto.scryptSync(envPass, cmpSalt, 64);
+    matched = crypto.timingSafeEqual(suppliedKey, expectedKey);
+  } else if (claimedStatsCredential) {
+    const suppliedKey = crypto.scryptSync(password, claimedStatsCredential.salt, 64);
+    const expectedKey = Buffer.from(claimedStatsCredential.hash, 'hex');
+    matched =
+      suppliedKey.length === expectedKey.length &&
+      crypto.timingSafeEqual(suppliedKey, expectedKey);
+  }
+
+  if (!matched) {
+    return { status: 401, payload: { error: 'Mot de passe incorrect.' } };
+  }
+
+  statsAuthRateLimits.delete(hashValue(params.clientIp));
+  const { token, expiresAt } = signStatsToken();
+  return {
+    status: 200,
+    payload: {
+      ok: true,
+      token,
+      expiresAt,
+      mode,
+    },
+  };
+}
+
