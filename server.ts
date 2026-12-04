@@ -7,6 +7,7 @@ import {
   createGameSession,
   executeGameDraw,
   resetServerSessionCache,
+  trackInteractionServer,
   verifyAdminBearerToken,
   verifyDrawSignaturePayload,
 } from './src/server/contest-engine.ts';
@@ -83,6 +84,24 @@ async function startServer() {
   app.post('/api/admin/reset-session-cache', requireAdminAuth, (_req: AuthRequest, res) => {
     resetServerSessionCache();
     return res.json({ ok: true });
+  });
+
+  app.post('/api/analytics/track', (req, res) => {
+    const result = trackInteractionServer({
+      body: req.body,
+      clientIp: getClientIp(req),
+      headers: {
+        'x-nf-geo': req.header('x-nf-geo'),
+        'x-nf-country': req.header('x-nf-country'),
+        'cf-ipcountry': req.header('cf-ipcountry'),
+        'x-vercel-ip-country': req.header('x-vercel-ip-country'),
+        'x-appengine-country': req.header('x-appengine-country'),
+        'x-country': req.header('x-country'),
+        'accept-language': req.header('accept-language'),
+      },
+      userAgent: String(req.headers['user-agent'] || ''),
+    });
+    return res.status(result.status).json(result.payload);
   });
 
   if (process.env.NODE_ENV !== 'production') {

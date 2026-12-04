@@ -2,6 +2,7 @@ import {
   createGameSession,
   executeGameDraw,
   resetServerSessionCache,
+  trackInteractionServer,
   verifyAdminBearerToken,
   verifyDrawSignaturePayload,
 } from '../../src/server/contest-engine.ts';
@@ -76,6 +77,29 @@ export default async function handler(req: Request): Promise<Response> {
     }
     resetServerSessionCache();
     return jsonResponse({ ok: true });
+  }
+
+  if (req.method === 'POST' && route === '/analytics/track') {
+    try {
+      const body = await req.json();
+      const result = trackInteractionServer({
+        body,
+        clientIp,
+        headers: {
+          'x-nf-geo': req.headers.get('x-nf-geo') || undefined,
+          'x-nf-country': req.headers.get('x-nf-country') || undefined,
+          'cf-ipcountry': req.headers.get('cf-ipcountry') || undefined,
+          'x-vercel-ip-country': req.headers.get('x-vercel-ip-country') || undefined,
+          'x-appengine-country': req.headers.get('x-appengine-country') || undefined,
+          'x-country': req.headers.get('x-country') || undefined,
+          'accept-language': req.headers.get('accept-language') || undefined,
+        },
+        userAgent,
+      });
+      return jsonResponse(result.payload, result.status);
+    } catch {
+      return jsonResponse({ error: 'Payload analytique invalide.' }, 400);
+    }
   }
 
   return jsonResponse({ error: 'Route API introuvable.' }, 404);

@@ -37,6 +37,7 @@ const playedFingerprints = new Set<string>();
 const playedIpCampaigns = new Set<string>();
 const awardedRewardCounts = new Map<string, number>();
 const ipRateLimits = new Map<string, { count: number; resetAt: number }>();
+const trackRateLimits = new Map<string, { count: number; resetAt: number }>();
 
 export function hashValue(input: string): string {
   return crypto.createHmac('sha256', DRAW_SIGNING_SECRET).update(input).digest('hex');
@@ -485,4 +486,184 @@ export function resetServerSessionCache() {
   playedFingerprints.clear();
   playedIpCampaigns.clear();
   awardedRewardCounts.clear();
+}
+
+const ISO_COUNTRY_FR: Record<string, string> = {
+  FR: 'France',
+  BE: 'Belgique',
+  CH: 'Suisse',
+  DE: 'Allemagne',
+  GB: 'Royaume-Uni',
+  UK: 'Royaume-Uni',
+  IT: 'Italie',
+  ES: 'Espagne',
+  PT: 'Portugal',
+  NL: 'Pays-Bas',
+  LU: 'Luxembourg',
+  AT: 'Autriche',
+  IE: 'Irlande',
+  SE: 'Suède',
+  DK: 'Danemark',
+  NO: 'Norvège',
+  FI: 'Finlande',
+  PL: 'Pologne',
+  GR: 'Grèce',
+  CZ: 'République tchèque',
+  CG: 'République du Congo',
+  CD: 'RD Congo',
+  CA: 'Canada',
+  US: 'États-Unis',
+  MA: 'Maroc',
+  SN: 'Sénégal',
+  CI: "Côte d'Ivoire",
+  CM: 'Cameroun',
+  GA: 'Gabon',
+};
+
+const VALID_EVENT_TYPES = new Set([
+  'page_view',
+  'gift_opened',
+  'cta_participate_click',
+  'whatsapp_share_click',
+  'whatsapp_contact_click',
+  'website_visit_click',
+  'questionnaire_completed',
+  'box_drawn',
+]);
+
+function isTrackRateLimited(clientIp: string): boolean {
+  const ipHash = hashValue(clientIp);
+  const now = Date.now();
+  const entry = trackRateLimits.get(ipHash);
+  if (!entry || now > entry.resetAt) {
+    trackRateLimits.set(ipHash, { count: 1, resetAt: now + 5 * 60 * 1000 });
+    return false;
+  }
+  if (entry.count >= 160) {
+    return true;
+  }
+  entry.count += 1;
+  return false;
+}
+
+export function detectGeoAndDevice(params: {
+  headers: Record<string, string | undefined>;
+  userAgent: string;
+  countryHint?: string;
+}): { country: string; deviceType: 'Mobile' | 'Ordinateur' } {
+  const { headers, userAgent, countryHint } = params;
+  const isMobile = /android|iphone|ipad|ipod|mobile|blackberry|iemobile|opera mini/i.test(
+    userAgent,
+  );
+  const deviceType: 'Mobile' | 'Ordinateur' = isMobile ? 'Mobile' : 'Ordinateur';
+
+  let detectedCountry = '';
+
+  // 1. Netlify x-nf-geo header (base64 JSON)
+  const nfGeoRaw = headers['x-nf-geo'];
+  if (nfGeoRaw) {
+    try {
+      const parsed = JSON.parse(Buffer.from(nfGeoRaw, 'base64').toString('utf8'));
+      const code = String(parsed?.country?.code || '').toUpperCase();
+      if (code && ISO_COUNTRY_FR[code]) {
+        detectedCountry = ISO_COUNTRY_FR[code];
+      } else if (parsed?.country?.name) {
+        detectedCountry = String(parsed.country.name).slice(0, 80);
+      }
+    } catch {
+      // Ignore invalid header
+    }
+  }
+
+  // 2. Standard proxy/CDN country headers
+  if (!detectedCountry) {
+    const headerCode = String(
+      headers['x-nf-country'] ||
+        headers['cf-ipcountry'] ||
+        headers['x-vercel-ip-country'] ||
+        headers['x-appengine-country'] ||
+        headers['x-country'] ||
+        '',
+    )
+      .trim()
+      .toUpperCase();
+
+    if (headerCode && headerCode !== 'XX' && headerCode !== 'ZZ') {
+      detectedCountry = ISO_COUNTRY_FR[headerCode] || headerCode;
+    }
+  }
+
+  // 3. Country hint supplied by participant / timezone fallback
+  if (!detectedCountry && typeof countryHint === 'string' && countryHint.trim().length >= 2) {
+    detectedCountry = countryHint.trim().slice(0, 80);
+  }
+
+  // 4. Accept-Language regional tag fallback (e.g., fr-FR, fr-BE)
+  if (!detectedCountry && headers['accept-language']) {
+    const langMatch = headers['accept-language'].match(/[a-z]{2}-([A-Z]{2})/);
+    if (langMatch && ISO_COUNTRY_FR[langMatch[1]]) {
+      detectedCountry = ISO_COUNTRY_FR[langMatch[1]];
+    }
+  }
+
+  if (!detectedCountry) {
+    detectedCountry = 'Europe / International';
+  }
+
+  return { country: detectedCountry, deviceType };
+}
+
+export function trackInteractionServer(params: {
+  body: any;
+  clientIp: string;
+  headers: Record<string, string | undefined>;
+  userAgent: string;
+}): { status: number; payload: Record<string, any> } {
+  if (isTrackRateLimited(params.clientIp)) {
+    return { status: 429, payload: { error: 'Limite de suivi atteinte.' } };
+  }
+
+  const { eventType, page, countryHint, whatsappNumber, targetLabel, visitorId } =
+    params.body || {};
+
+  if (typeof eventType !== 'string' || !VALID_EVENT_TYPES.has(eventType)) {
+    return { status: 400, payload: { error: 'Type interaction invalide.' } };
+  }
+
+  const safeVisitorId =
+    typeof visitorId === 'string' && /^[a-zA-Z0-9_-]{6,80}$/.test(visitorId)
+      ? visitorId
+      : `vis_${hashValue(params.clientIp + params.userAgent).slice(0, 16)}`;
+
+  const safePage =
+    typeof page === 'string' && page.trim().length >= 1
+      ? page.trim().slice(0, 60)
+      : 'home';
+
+  const safeWhatsapp =
+    typeof whatsappNumber === 'string' ? whatsappNumber.trim().slice(0, 32) : '';
+
+  const safeTargetLabel =
+    typeof targetLabel === 'string' ? targetLabel.trim().slice(0, 160) : '';
+
+  const { country, deviceType } = detectGeoAndDevice({
+    headers: params.headers,
+    userAgent: params.userAgent,
+    countryHint: typeof countryHint === 'string' ? countryHint : undefined,
+  });
+
+  return {
+    status: 200,
+    payload: {
+      ok: true,
+      visitorId: safeVisitorId,
+      eventType,
+      page: safePage,
+      country,
+      deviceType,
+      whatsappNumber: safeWhatsapp,
+      targetLabel: safeTargetLabel,
+      trackedAt: new Date().toISOString(),
+    },
+  };
 }

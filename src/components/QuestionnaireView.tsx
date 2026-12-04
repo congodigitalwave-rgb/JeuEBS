@@ -22,6 +22,8 @@ import {
   generateClientId,
   getClientFingerprint,
   persistParticipantAndAnswers,
+  setTrackerParticipantContext,
+  trackAppInteraction,
 } from '../lib/firestore-service.ts';
 
 interface QuestionnaireViewProps {
@@ -200,6 +202,18 @@ export function QuestionnaireView({
         campaignId: data.campaignId || campaign.id,
         answers,
         fingerprintHash,
+      });
+
+      setTrackerParticipantContext({
+        whatsappNumber: answers.whatsappNumber,
+        country: answers.q3EuropeanCountry,
+      });
+      void trackAppInteraction({
+        eventType: 'questionnaire_completed',
+        page: 'questionnaire',
+        whatsappNumber: answers.whatsappNumber,
+        countryOverride: answers.q3EuropeanCountry,
+        targetLabel: `Participation ${data.participationNumber}`,
       });
 
       setConfirmedSession({
@@ -592,7 +606,16 @@ export function QuestionnaireView({
                   href={whatsappShareUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => setHasOpenedWhatsapp(true)}
+                  onClick={() => {
+                    setHasOpenedWhatsapp(true);
+                    void trackAppInteraction({
+                      eventType: 'whatsapp_share_click',
+                      page: 'questionnaire',
+                      whatsappNumber: fullName ? whatsappNumber : '',
+                      countryOverride: q3 || undefined,
+                      targetLabel: 'Partage WhatsApp formulaire',
+                    });
+                  }}
                   className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white font-display font-bold text-sm sm:text-base shadow-md transition-colors"
                 >
                   <MessageCircle className="w-5 h-5" />

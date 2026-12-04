@@ -1,15 +1,18 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { CampaignConfig, OFFICIAL_SHARE_URL } from '../lib/defaults.ts';
+import { trackAppInteraction } from '../lib/firestore-service.ts';
 
 interface FloatingWhatsappShareButtonProps {
   campaign: CampaignConfig;
   variant?: 'floating' | 'inline';
+  page?: string;
 }
 
 export function FloatingWhatsappShareButton({
   campaign,
   variant = 'floating',
+  page = 'home',
 }: FloatingWhatsappShareButtonProps) {
   const shareText = `Je participe au Grand Jeu-Concours des fêtes de fin d’année 2026 ${campaign.title ? 'EBS FRET MARITIME' : ''} — Les 8 Boîtes Mystères ! Tentez de gagner ${campaign.featuredPrizeBanner.toLowerCase()} : ${OFFICIAL_SHARE_URL}`;
 
@@ -22,6 +25,13 @@ export function FloatingWhatsappShareButton({
       href={whatsappShareUrl}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={() => {
+        void trackAppInteraction({
+          eventType: 'whatsapp_share_click',
+          page,
+          targetLabel: 'Bouton Partager sur WhatsApp',
+        });
+      }}
       aria-label="Partager l'application sur WhatsApp à votre entourage pour avoir plus de chances de gagner"
       initial={isFloating ? { opacity: 0, y: 16 } : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}

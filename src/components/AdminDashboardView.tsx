@@ -21,6 +21,9 @@ import {
   Plus,
   Trash2,
   AlertCircle,
+  Activity,
+  MessageCircle,
+  ExternalLink,
 } from 'lucide-react';
 import { auth, googleAuthProvider } from '../lib/firebase.ts';
 import {
@@ -34,10 +37,13 @@ import {
   AnswerRecord,
   AuditLogRecord,
   GameResultRecord,
+  InteractionEventRecord,
+  InteractionEventType,
   ParticipantRecord,
   PrizeClaimRecord,
   WhatsappShareRecord,
   ensureDefaultConfigSeeded,
+  exportInteractionsCsv,
   exportParticipantsCsv,
   fetchAdminDataset,
   fetchPublicGameData,
@@ -49,12 +55,13 @@ import {
   updatePrizeClaimStatus,
   updateWhatsappShareStatus,
 } from '../lib/firestore-service.ts';
+import { AdminCharts } from './AdminCharts.tsx';
 
 interface AdminDashboardViewProps {
   onConfigUpdated: () => void;
 }
 
-type AdminTab = 'overview' | 'participants' | 'game' | 'claims' | 'team';
+type AdminTab = 'overview' | 'analytics' | 'participants' | 'game' | 'claims' | 'team';
 
 export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps) {
   const [user, setUser] = useState<FirebaseUser | null>(auth.currentUser);
@@ -77,12 +84,18 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
   const [claims, setClaims] = useState<PrizeClaimRecord[]>([]);
   const [administrators, setAdministrators] = useState<AdministratorRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [interactions, setInteractions] = useState<InteractionEventRecord[]>([]);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [countryFilter, setCountryFilter] = useState('ALL');
   const [resultFilter, setResultFilter] = useState<'ALL' | 'WON' | 'LOST'>('ALL');
   const [verifiedSignatures, setVerifiedSignatures] = useState<Record<string, boolean | null>>({});
+
+  // Analytics Filters
+  const [interactionSearch, setInteractionSearch] = useState('');
+  const [eventTypeFilter, setEventTypeFilter] = useState<'ALL' | InteractionEventType>('ALL');
+  const [interactionCountryFilter, setInteractionCountryFilter] = useState('ALL');
 
   // New reward form
   const [newRewardTitle, setNewRewardTitle] = useState('');
@@ -120,6 +133,7 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
       setClaims(dataset.claims);
       setAdministrators(dataset.administrators);
       setAuditLogs(dataset.auditLogs);
+      setInteractions(dataset.interactions || []);
       onConfigUpdated();
     } catch (err) {
       console.error('Admin dataset load failed:', err);
@@ -221,13 +235,14 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
       (c) => c.claimStatus === 'approved' || c.claimStatus === 'delivered',
     ).length;
 
-    const byCountry = new Map<string, number>();
-    for (const p of participants) {
-      byCountry.set(p.europeanCountry, (byCountry.get(p.europeanCountry) || 0) + 1);
-    }
-    const countryBreakdown = Array.from(byCountry.entries())
-      .map(([country, count]) => ({ country, count }))
-      .sort((a, b) => b.count - a.count);
+    const totalViews = interactions.filter((i) => i.eventType === 'page_view').length;
+    const uniqueVisitors = new Set(interactions.map((i) => i.visitorId).filter(Boolean)).size;
+    const whatsappClicks = interactions.filter(
+      (i) => i.eventType === 'whatsapp_share_click' || i.eventType === 'whatsapp_contact_click',
+    ).length;
+    const websiteClicks = interactions.filter((i) => i.eventType === 'website_visit_click').length;
+    const winRatePercent =
+      results.length > 0 ? Math.round((totalWinners / results.length) * 100) : 0;
 
     return {
       totalParticipants,
@@ -236,9 +251,153 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
       totalClaims,
       deliveredClaims,
       approvedOrDelivered,
-      countryBreakdown,
+      totalViews,
+      uniqueVisitors,
+      whatsappClicks,
+      websiteClicks,
+      winRatePercent,
     };
-  }, [participants, results, claims]);
+  }, [participants, results, claims, interactions]);
+
+  const interactionCountries = useMemo(() => {
+    const set = new Set<string>();
+    for (const evt of interactions) {
+      if (evt.country && evt.country.trim()) set.add(evt.country.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'fr'));
+  }, [interactions]);
+
+  const whatsappDirectory = useMemo(() => {
+    const corporateDigits = (campaign?.whatsappContactPhone || '').replace(/[^0-9]/g, '');
+    const map = new Map<
+      string,
+      {
+        digits: string;
+        whatsappNumber: string;
+        fullName: string;
+        country: string;
+        city: string;
+        participationNumber: string;
+        status: string;
+        lastSeen: string;
+      }
+    >();
+
+    const upsert = (entry: {
+      whatsappNumber: string;
+      fullName: string;
+      country: string;
+      city: string;
+      participationNumber: string;
+      status: string;
+      lastSeen: string;
+    }) => {
+      const digits = entry.whatsappNumber.replace(/[^0-9]/g, '');
+      if (digits.length < 6 || (corporateDigits && digits === corporateDigits)) return;
+      const existing = map.get(digits);
+      if (!existing) {
+        map.set(digits, { ...entry, digits });
+      } else {
+        map.set(digits, {
+          digits,
+          whatsappNumber: existing.whatsappNumber || entry.whatsappNumber,
+          fullName: existing.fullName !== '-' ? existing.fullName : entry.fullName,
+          country: existing.country !== 'Non détecté' ? existing.country : entry.country,
+          city: existing.city || entry.city,
+          participationNumber: existing.participationNumber || entry.participationNumber,
+          status: existing.status === 'Gagnant' ? existing.status : entry.status,
+          lastSeen:
+            entry.lastSeen > existing.lastSeen ? entry.lastSeen : existing.lastSeen,
+        });
+      }
+    };
+
+    for (const c of claims) {
+      upsert({
+        whatsappNumber: c.whatsappNumber,
+        fullName: c.fullName || '-',
+        country: c.country || 'Non détecté',
+        city: c.city || '',
+        participationNumber: c.participationNumber,
+        status: 'Gagnant',
+        lastSeen: c.createdAt,
+      });
+    }
+
+    for (const p of participants) {
+      const res = results.find((r) => r.participantId === p.id);
+      upsert({
+        whatsappNumber: p.whatsappNumber,
+        fullName: p.fullName || '-',
+        country: p.europeanCountry || 'Non détecté',
+        city: p.city || '',
+        participationNumber: p.participationNumber,
+        status: res ? (res.won ? 'Gagnant' : 'Participant') : 'Inscrit',
+        lastSeen: p.createdAt,
+      });
+    }
+
+    for (const evt of interactions) {
+      if (!evt.whatsappNumber) continue;
+      upsert({
+        whatsappNumber: evt.whatsappNumber,
+        fullName: '-',
+        country: evt.country || 'Non détecté',
+        city: '',
+        participationNumber: '',
+        status: 'Visiteur',
+        lastSeen: evt.createdAt,
+      });
+    }
+
+    const q = interactionSearch.trim().toLowerCase();
+    return Array.from(map.values())
+      .filter((item) => {
+        if (
+          interactionCountryFilter !== 'ALL' &&
+          item.country !== interactionCountryFilter
+        ) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          item.whatsappNumber.toLowerCase().includes(q) ||
+          item.fullName.toLowerCase().includes(q) ||
+          item.country.toLowerCase().includes(q) ||
+          item.participationNumber.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen));
+  }, [
+    campaign?.whatsappContactPhone,
+    claims,
+    participants,
+    results,
+    interactions,
+    interactionSearch,
+    interactionCountryFilter,
+  ]);
+
+  const filteredInteractions = useMemo(() => {
+    const q = interactionSearch.trim().toLowerCase();
+    return interactions.filter((evt) => {
+      if (eventTypeFilter !== 'ALL' && evt.eventType !== eventTypeFilter) return false;
+      if (
+        interactionCountryFilter !== 'ALL' &&
+        evt.country !== interactionCountryFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        evt.whatsappNumber.toLowerCase().includes(q) ||
+        evt.country.toLowerCase().includes(q) ||
+        evt.targetLabel.toLowerCase().includes(q) ||
+        evt.page.toLowerCase().includes(q) ||
+        evt.visitorId.toLowerCase().includes(q)
+      );
+    });
+  }, [interactions, eventTypeFilter, interactionCountryFilter, interactionSearch]);
 
   const filteredParticipants = useMemo(() => {
     return participants.filter((p) => {
@@ -309,6 +468,7 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
           <nav className="flex lg:flex-col gap-1.5 overflow-x-auto pb-2 lg:pb-0">
             {[
               { id: 'overview', label: 'Tableau de bord', icon: BarChart3 },
+              { id: 'analytics', label: 'Suivi & WhatsApp', icon: Activity },
               { id: 'participants', label: 'Participants', icon: Users },
               { id: 'game', label: 'Jeu & Boîtes', icon: Gift },
               { id: 'claims', label: 'Gains & Réclamations', icon: Award },
@@ -386,76 +546,258 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h1 className="font-display text-2xl font-bold text-[#061529]">
-                  Vue d’ensemble du concours
+                  Vue d’ensemble &amp; Analytique
                 </h1>
                 <p className="text-sm text-slate-500">
-                  Suivi en temps réel des participations, tirages et remises de lots
+                  Suivi en temps réel des vues, pays, clics WhatsApp, tirages et remises de lots
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => exportParticipantsCsv(participants, answers, results)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#061529] hover:bg-[#0B2240] text-white text-xs font-semibold cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-                Exporter CSV
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => exportInteractionsCsv(interactions)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#061529] text-xs font-semibold cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  Interactions CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportParticipantsCsv(participants, answers, results)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#061529] hover:bg-[#0B2240] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  Participants CSV
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
               {[
-                { label: 'Total participants', value: stats.totalParticipants },
-                { label: 'Participations validées', value: stats.validatedParticipants },
-                { label: 'Gagnants', value: stats.totalWinners },
-                { label: 'Réclamations', value: stats.totalClaims },
-                { label: 'Lots attribués / remis', value: `${stats.approvedOrDelivered} / ${stats.deliveredClaims}` },
+                { label: 'Vues de pages', value: stats.totalViews, sub: `${stats.uniqueVisitors} visiteurs uniques` },
+                { label: 'Clics WhatsApp', value: stats.whatsappClicks, sub: `${whatsappDirectory.length} numéros collectés` },
+                { label: 'Visites site EBS', value: stats.websiteClicks, sub: 'ebsfret.netlify.app' },
+                { label: 'Participants inscrits', value: stats.totalParticipants, sub: `${stats.validatedParticipants} consentements` },
+                { label: 'Gagnants', value: stats.totalWinners, sub: `Taux : ${stats.winRatePercent}%` },
+                { label: 'Lots attribués / remis', value: `${stats.approvedOrDelivered} / ${stats.deliveredClaims}`, sub: `${stats.totalClaims} réclamations` },
               ].map((kpi) => (
                 <div
                   key={kpi.label}
-                  className="bg-white border border-slate-200 rounded-xl p-5"
+                  className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5"
                 >
                   <p className="text-xs text-slate-500">{kpi.label}</p>
-                  <p className="font-mono-tabular text-2xl font-bold text-[#061529] mt-2">
+                  <p className="font-mono-tabular text-2xl font-bold text-[#061529] mt-1.5">
                     {kpi.value}
                   </p>
+                  <p className="text-[11px] text-slate-400 mt-1 truncate">{kpi.sub}</p>
                 </div>
               ))}
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-6">
-              <h2 className="font-display text-lg font-bold text-[#061529] mb-4">
-                Répartition des participants par pays
-              </h2>
-              {stats.countryBreakdown.length === 0 ? (
-                <p className="text-sm text-slate-500 py-6">
-                  Aucune participation enregistrée pour le moment.
+            <AdminCharts
+              interactions={interactions}
+              participants={participants}
+              results={results}
+            />
+          </div>
+        )}
+
+        {/* TAB 1B: ANALYTICS & WHATSAPP DIRECTORY */}
+        {activeTab === 'analytics' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="font-display text-2xl font-bold text-[#061529]">
+                  Suivi des interactions &amp; Numéros WhatsApp
+                </h1>
+                <p className="text-sm text-slate-500">
+                  Journal complet des événements ({filteredInteractions.length}) et annuaire WhatsApp ({whatsappDirectory.length})
                 </p>
-              ) : (
-                <div className="space-y-3">
-                  {stats.countryBreakdown.map((item) => {
-                    const pct = Math.round(
-                      (item.count / Math.max(1, stats.totalParticipants)) * 100,
-                    );
-                    return (
-                      <div key={item.country} className="space-y-1">
-                        <div className="flex justify-between text-xs font-medium text-slate-700">
-                          <span>{item.country}</span>
-                          <span className="font-mono-tabular">
-                            {item.count} ({pct}%)
-                          </span>
-                        </div>
-                        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-[#0F4C81] rounded-full"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              </div>
+              <button
+                type="button"
+                onClick={() => exportInteractionsCsv(filteredInteractions)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#061529] hover:bg-[#0B2240] text-white text-xs font-semibold cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Exporter Interactions CSV
+              </button>
             </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-3">
+              <div className="relative flex-1 min-w-[220px]">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={interactionSearch}
+                  onChange={(e) => setInteractionSearch(e.target.value)}
+                  placeholder="Rechercher par numéro WhatsApp, pays, nom ou visiteur..."
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-[#0F4C81]"
+                />
+              </div>
+
+              <select
+                value={eventTypeFilter}
+                onChange={(e) =>
+                  setEventTypeFilter(e.target.value as 'ALL' | InteractionEventType)
+                }
+                className="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                <option value="ALL">Toutes les actions</option>
+                <option value="page_view">Vues de pages</option>
+                <option value="gift_opened">Ouvertures cadeau</option>
+                <option value="cta_participate_click">Clics Participer</option>
+                <option value="questionnaire_completed">Questionnaires validés</option>
+                <option value="box_drawn">Boîtes ouvertes</option>
+                <option value="whatsapp_share_click">Partages WhatsApp</option>
+                <option value="whatsapp_contact_click">Contacts WhatsApp EBS</option>
+                <option value="website_visit_click">Visites site web EBS</option>
+              </select>
+
+              <select
+                value={interactionCountryFilter}
+                onChange={(e) => setInteractionCountryFilter(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+              >
+                <option value="ALL">Tous les pays</option>
+                {interactionCountries.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* WhatsApp Directory */}
+            <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+                <div className="flex items-center gap-2.5">
+                  <MessageCircle className="w-5 h-5 text-[#16A34A]" />
+                  <h2 className="font-display text-base font-bold text-[#061529]">
+                    Numéros WhatsApp collectés ({whatsappDirectory.length})
+                  </h2>
+                </div>
+                <span className="text-xs text-slate-500">
+                  Cliquez sur « Ouvrir WhatsApp » pour contacter directement un participant
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <tr>
+                      <th className="py-3 px-4 font-semibold">Numéro WhatsApp</th>
+                      <th className="py-3 px-4 font-semibold">Nom / Participant</th>
+                      <th className="py-3 px-4 font-semibold">Pays / Ville</th>
+                      <th className="py-3 px-4 font-semibold">N° Ticket</th>
+                      <th className="py-3 px-4 font-semibold">Statut</th>
+                      <th className="py-3 px-4 font-semibold text-right">Contact direct</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {whatsappDirectory.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-slate-500">
+                          Aucun numéro WhatsApp collecté pour ces critères.
+                        </td>
+                      </tr>
+                    ) : (
+                      whatsappDirectory.map((entry) => (
+                        <tr key={entry.digits} className="hover:bg-slate-50/70">
+                          <td className="py-3 px-4 font-mono-tabular font-semibold text-[#061529]">
+                            {entry.whatsappNumber}
+                          </td>
+                          <td className="py-3 px-4 font-medium text-[#061529]">
+                            {entry.fullName}
+                          </td>
+                          <td className="py-3 px-4 text-slate-700">
+                            {entry.country}
+                            {entry.city ? ` (${entry.city})` : ''}
+                          </td>
+                          <td className="py-3 px-4 font-mono-tabular text-slate-600">
+                            {entry.participationNumber || '-'}
+                          </td>
+                          <td className="py-3 px-4 font-semibold">
+                            <span
+                              className={
+                                entry.status === 'Gagnant'
+                                  ? 'text-[#16A34A]'
+                                  : entry.status === 'Participant'
+                                    ? 'text-[#0F4C81]'
+                                    : 'text-slate-600'
+                              }
+                            >
+                              {entry.status}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <a
+                              href={`https://wa.me/${entry.digits}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold transition-colors"
+                            >
+                              <span>Ouvrir WhatsApp</span>
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Detailed Interaction Log */}
+            <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/60">
+                <h2 className="font-display text-base font-bold text-[#061529]">
+                  Journal détaillé des interactions ({filteredInteractions.length})
+                </h2>
+              </div>
+              <div className="overflow-x-auto max-h-[520px] overflow-y-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
+                    <tr>
+                      <th className="py-3 px-4 font-semibold">Date &amp; Heure</th>
+                      <th className="py-3 px-4 font-semibold">Action</th>
+                      <th className="py-3 px-4 font-semibold">Page</th>
+                      <th className="py-3 px-4 font-semibold">Détail</th>
+                      <th className="py-3 px-4 font-semibold">Pays</th>
+                      <th className="py-3 px-4 font-semibold">Appareil</th>
+                      <th className="py-3 px-4 font-semibold">WhatsApp associé</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredInteractions.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-8 text-center text-slate-500">
+                          Aucune interaction enregistrée pour ces filtres.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredInteractions.slice(0, 200).map((evt) => (
+                        <tr key={evt.id} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-4 font-mono-tabular text-xs text-slate-500 whitespace-nowrap">
+                            {new Date(evt.createdAt).toLocaleString('fr-FR')}
+                          </td>
+                          <td className="py-2.5 px-4 font-medium text-[#061529]">
+                            {evt.eventType}
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-600">{evt.page}</td>
+                          <td className="py-2.5 px-4 text-slate-600">{evt.targetLabel || '-'}</td>
+                          <td className="py-2.5 px-4 text-slate-700">{evt.country}</td>
+                          <td className="py-2.5 px-4 text-slate-600">{evt.deviceType}</td>
+                          <td className="py-2.5 px-4 font-mono-tabular text-slate-700">
+                            {evt.whatsappNumber || '-'}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
         )}
 

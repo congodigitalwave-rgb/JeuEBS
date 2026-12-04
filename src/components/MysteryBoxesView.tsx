@@ -7,6 +7,7 @@ import {
   persistGameSessionAndResult,
   persistPrizeClaim,
   persistWhatsappShare,
+  trackAppInteraction,
 } from '../lib/firestore-service.ts';
 
 interface MysteryBoxesViewProps {
@@ -103,6 +104,14 @@ export function MysteryBoxesView({
         participationNumber: session.participationNumber,
         europeanCountry: session.answers.q3EuropeanCountry,
         outcome,
+      });
+
+      void trackAppInteraction({
+        eventType: 'box_drawn',
+        page: 'boxes',
+        whatsappNumber: session.answers.whatsappNumber,
+        countryOverride: session.answers.q3EuropeanCountry,
+        targetLabel: `Boîte N° ${outcome.boxNumber} — ${outcome.won ? 'Gagnant' : 'Non gagnant'}`,
       });
 
       if (session.answers.shareDeclared) {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, PhoneCall, ShieldCheck } from 'lucide-react';
 import { CampaignConfig } from '../lib/defaults.ts';
+import { trackAppInteraction } from '../lib/firestore-service.ts';
 
 interface RulesViewProps {
   campaign: CampaignConfig;
@@ -68,6 +69,13 @@ export function RulesView({ campaign, onBackHome }: RulesViewProps) {
               href={`https://wa.me/${campaign.whatsappContactPhone.replace(/[^0-9]/g, '')}`}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => {
+                void trackAppInteraction({
+                  eventType: 'whatsapp_contact_click',
+                  page: 'rules',
+                  targetLabel: 'Contact WhatsApp page Règlement',
+                });
+              }}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold whitespace-nowrap shrink-0"
             >
               <PhoneCall className="w-3.5 h-3.5" />

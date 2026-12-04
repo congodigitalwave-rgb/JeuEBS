@@ -124,6 +124,28 @@ export interface AuditLogRecord {
   createdAt: string;
 }
 
+export type InteractionEventType =
+  | 'page_view'
+  | 'gift_opened'
+  | 'cta_participate_click'
+  | 'whatsapp_share_click'
+  | 'whatsapp_contact_click'
+  | 'website_visit_click'
+  | 'questionnaire_completed'
+  | 'box_drawn';
+
+export interface InteractionEventRecord {
+  id: string;
+  visitorId: string;
+  eventType: InteractionEventType;
+  page: string;
+  country: string;
+  deviceType: 'Mobile' | 'Ordinateur';
+  whatsappNumber: string;
+  targetLabel: string;
+  createdAt: string;
+}
+
 function formatTs(ts: unknown): string {
   if (ts instanceof Timestamp) {
     return ts.toDate().toISOString();
@@ -156,6 +178,165 @@ export async function getClientFingerprint(): Promise<string> {
       .slice(0, 32);
   }
   return btoa(raw).replace(/[^a-zA-Z0-9]/g, '').slice(0, 32);
+}
+
+const TIMEZONE_COUNTRY_MAP: Record<string, string> = {
+  'Europe/Paris': 'France',
+  'Europe/Brussels': 'Belgique',
+  'Europe/Zurich': 'Suisse',
+  'Europe/Berlin': 'Allemagne',
+  'Europe/London': 'Royaume-Uni',
+  'Europe/Rome': 'Italie',
+  'Europe/Madrid': 'Espagne',
+  'Europe/Lisbon': 'Portugal',
+  'Europe/Amsterdam': 'Pays-Bas',
+  'Europe/Luxembourg': 'Luxembourg',
+  'Europe/Vienna': 'Autriche',
+  'Europe/Dublin': 'Irlande',
+  'Europe/Stockholm': 'Suède',
+  'Europe/Copenhagen': 'Danemark',
+  'Europe/Oslo': 'Norvège',
+  'Europe/Helsinki': 'Finlande',
+  'Europe/Warsaw': 'Pologne',
+  'Europe/Athens': 'Grèce',
+  'Europe/Prague': 'République tchèque',
+  'Africa/Brazzaville': 'République du Congo',
+  'Africa/Kinshasa': 'RD Congo',
+  'Africa/Lubumbashi': 'RD Congo',
+};
+
+let memoryVisitorId = '';
+let trackerParticipantContext: { whatsappNumber: string; country: string } = {
+  whatsappNumber: '',
+  country: '',
+};
+let cachedServerGeo: { country: string; deviceType: 'Mobile' | 'Ordinateur' } | null = null;
+
+export function setTrackerParticipantContext(ctx: {
+  whatsappNumber?: string;
+  country?: string;
+}): void {
+  trackerParticipantContext = {
+    whatsappNumber:
+      typeof ctx.whatsappNumber === 'string'
+        ? ctx.whatsappNumber.trim().slice(0, 32)
+        : trackerParticipantContext.whatsappNumber,
+    country:
+      typeof ctx.country === 'string'
+        ? ctx.country.trim().slice(0, 80)
+        : trackerParticipantContext.country,
+  };
+}
+
+export function getOrCreateVisitorId(): string {
+  if (memoryVisitorId) return memoryVisitorId;
+  try {
+    const existing = window.localStorage.getItem('ebs_visitor_id');
+    if (existing && /^[a-zA-Z0-9_-]{6,80}$/.test(existing)) {
+      memoryVisitorId = existing;
+      return existing;
+    }
+    const created = generateClientId('vis');
+    window.localStorage.setItem('ebs_visitor_id', created);
+    memoryVisitorId = created;
+    return created;
+  } catch {
+    memoryVisitorId = generateClientId('vis');
+    return memoryVisitorId;
+  }
+}
+
+function inferClientCountryAndDevice(): {
+  country: string;
+  deviceType: 'Mobile' | 'Ordinateur';
+} {
+  const tz =
+    typeof Intl !== 'undefined'
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+      : '';
+  const isMobile =
+    typeof navigator !== 'undefined' &&
+    /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || '');
+
+  return {
+    country: trackerParticipantContext.country || TIMEZONE_COUNTRY_MAP[tz] || 'Europe / International',
+    deviceType: isMobile ? 'Mobile' : 'Ordinateur',
+  };
+}
+
+export async function trackAppInteraction(params: {
+  eventType: InteractionEventType;
+  page: string;
+  targetLabel?: string;
+  whatsappNumber?: string;
+  countryOverride?: string;
+}): Promise<void> {
+  try {
+    const visitorId = getOrCreateVisitorId();
+    const fallback = inferClientCountryAndDevice();
+    let country = params.countryOverride?.trim() || trackerParticipantContext.country || '';
+    let deviceType: 'Mobile' | 'Ordinateur' = cachedServerGeo?.deviceType || fallback.deviceType;
+
+    if (!cachedServerGeo) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 2500);
+        const resp = await fetch('/api/analytics/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            visitorId,
+            eventType: params.eventType,
+            page: params.page,
+            countryHint: country || fallback.country,
+            whatsappNumber: params.whatsappNumber || trackerParticipantContext.whatsappNumber || '',
+            targetLabel: params.targetLabel || '',
+          }),
+        });
+        window.clearTimeout(timeoutId);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (typeof data.country === 'string' && data.country.length >= 2) {
+            cachedServerGeo = {
+              country: data.country,
+              deviceType: data.deviceType === 'Mobile' ? 'Mobile' : 'Ordinateur',
+            };
+          }
+        }
+      } catch {
+        // Fallback silently to client inference if server track fails
+      }
+    }
+
+    if (!country) {
+      country = cachedServerGeo?.country || fallback.country;
+    }
+    if (cachedServerGeo?.deviceType) {
+      deviceType = cachedServerGeo.deviceType;
+    }
+
+    const eventId = generateClientId('evt');
+    await setDoc(doc(db, 'interaction_events', eventId), {
+      visitorId: visitorId.slice(0, 80),
+      eventType: params.eventType,
+      page: params.page.trim().slice(0, 60) || 'home',
+      country: country.trim().slice(0, 80) || 'Europe / International',
+      deviceType,
+      whatsappNumber: (
+        params.whatsappNumber ||
+        trackerParticipantContext.whatsappNumber ||
+        ''
+      )
+        .trim()
+        .slice(0, 32),
+      targetLabel: (params.targetLabel || '').trim().slice(0, 160),
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    // Non-blocking background analytics
+    console.debug('Interaction tracking skipped:', err);
+  }
 }
 
 // Public read of campaign, rewards, and boxes (falls back to default blueprint if unseeded)
@@ -464,10 +645,11 @@ export async function fetchAdminDataset(): Promise<{
   claims: PrizeClaimRecord[];
   administrators: AdministratorRecord[];
   auditLogs: AuditLogRecord[];
+  interactions: InteractionEventRecord[];
 }> {
-  const loadCol = async (name: string, orderField = 'createdAt') => {
+  const loadCol = async (name: string, orderField = 'createdAt', maxRows = 250) => {
     try {
-      const q = query(collection(db, name), orderBy(orderField, 'desc'), limit(250));
+      const q = query(collection(db, name), orderBy(orderField, 'desc'), limit(maxRows));
       const snap = await getDocs(q);
       return snap.docs;
     } catch (err) {
@@ -475,7 +657,7 @@ export async function fetchAdminDataset(): Promise<{
     }
   };
 
-  const [pDocs, aDocs, rDocs, sDocs, cDocs, admDocs, logDocs] = await Promise.all([
+  const [pDocs, aDocs, rDocs, sDocs, cDocs, admDocs, logDocs, evtDocs] = await Promise.all([
     loadCol('participants'),
     loadCol('questionnaire_answers'),
     loadCol('game_results'),
@@ -483,6 +665,7 @@ export async function fetchAdminDataset(): Promise<{
     loadCol('prize_claims'),
     loadCol('administrators'),
     loadCol('audit_logs'),
+    loadCol('interaction_events', 'createdAt', 1000),
   ]);
 
   return {
@@ -575,6 +758,17 @@ export async function fetchAdminDataset(): Promise<{
       targetCollection: String(d.data().targetCollection || ''),
       targetId: String(d.data().targetId || ''),
       summary: String(d.data().summary || ''),
+      createdAt: formatTs(d.data().createdAt),
+    })),
+    interactions: evtDocs.map((d) => ({
+      id: d.id,
+      visitorId: String(d.data().visitorId || ''),
+      eventType: (d.data().eventType || 'page_view') as InteractionEventType,
+      page: String(d.data().page || 'home'),
+      country: String(d.data().country || 'Europe / International'),
+      deviceType: d.data().deviceType === 'Mobile' ? 'Mobile' : 'Ordinateur',
+      whatsappNumber: String(d.data().whatsappNumber || ''),
+      targetLabel: String(d.data().targetLabel || ''),
       createdAt: formatTs(d.data().createdAt),
     })),
   };
@@ -805,6 +999,44 @@ export function exportParticipantsCsv(
   const link = document.createElement('a');
   link.href = url;
   link.download = `ebs-fret-maritime-participants-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export function exportInteractionsCsv(interactions: InteractionEventRecord[]): void {
+  const headers = [
+    'Date / Heure',
+    'Type interaction',
+    'Page',
+    'Détail / Cible',
+    'Pays',
+    'Appareil',
+    'Numéro WhatsApp',
+    'ID Visiteur',
+  ];
+
+  const rows = interactions.map((evt) => [
+    evt.createdAt,
+    evt.eventType,
+    evt.page,
+    evt.targetLabel || '-',
+    evt.country,
+    evt.deviceType,
+    evt.whatsappNumber || '-',
+    evt.visitorId,
+  ]);
+
+  const escapeCsv = (val: string) => `"${String(val).replace(/"/g, '""')}"`;
+  const csvContent =
+    '\uFEFF' + [headers, ...rows].map((row) => row.map(escapeCsv).join(';')).join('\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `ebs-interactions-${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

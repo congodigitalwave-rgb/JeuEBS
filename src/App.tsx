@@ -23,7 +23,11 @@ import {
   QuestionnaireData,
   DrawOutcome,
 } from './lib/defaults.ts';
-import { fetchPublicGameData } from './lib/firestore-service.ts';
+import {
+  fetchPublicGameData,
+  setTrackerParticipantContext,
+  trackAppInteraction,
+} from './lib/firestore-service.ts';
 
 interface ActiveSession {
   sessionId: string;
@@ -56,6 +60,15 @@ export default function App() {
   useEffect(() => {
     void loadConfig();
   }, [loadConfig]);
+
+  useEffect(() => {
+    if (currentView === 'admin') return;
+    void trackAppInteraction({
+      eventType: 'page_view',
+      page: currentView,
+      targetLabel: `Vue ${currentView}`,
+    });
+  }, [currentView]);
 
   const navigate = (view: AppView) => {
     setCurrentView(view);
@@ -98,7 +111,14 @@ export default function App() {
 
           <FestiveWelcomeModal
             open={showWelcome}
-            onExplodeGift={() => setFireworkTrigger((c) => c + 1)}
+            onExplodeGift={() => {
+              setFireworkTrigger((c) => c + 1);
+              void trackAppInteraction({
+                eventType: 'gift_opened',
+                page: 'home',
+                targetLabel: 'Ouverture coffret accueil 2026',
+              });
+            }}
             onContinue={() => setShowWelcome(false)}
             prizeBanner={campaign.featuredPrizeBanner}
           />
@@ -125,6 +145,10 @@ export default function App() {
               campaign={campaign}
               onBackHome={() => navigate('home')}
               onSessionReady={(session) => {
+                setTrackerParticipantContext({
+                  whatsappNumber: session.answers.whatsappNumber,
+                  country: session.answers.q3EuropeanCountry,
+                });
                 setActiveSession(session);
                 navigate('boxes');
               }}
@@ -170,11 +194,18 @@ export default function App() {
           <div className="max-w-7xl mx-auto space-y-6">
             {currentView !== 'admin' && (
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pb-6 border-b border-white/10">
-                <FloatingWhatsappShareButton campaign={campaign} variant="inline" />
+                <FloatingWhatsappShareButton campaign={campaign} variant="inline" page={currentView} />
                 <a
                   href={OFFICIAL_WEBSITE_URL}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => {
+                    void trackAppInteraction({
+                      eventType: 'website_visit_click',
+                      page: currentView,
+                      targetLabel: 'footer_website_ebs',
+                    });
+                  }}
                   className="inline-flex items-center gap-3 w-full sm:w-auto max-w-sm px-5 py-3 rounded-2xl bg-[#0F4C81] hover:bg-[#135E9E] text-white border border-[#D4AF37]/60 shadow-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C542]"
                 >
                   <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
@@ -210,6 +241,14 @@ export default function App() {
                       href={`https://wa.me/${campaign.whatsappContactPhone.replace(/[^0-9]/g, '')}`}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() => {
+                        void trackAppInteraction({
+                          eventType: 'whatsapp_contact_click',
+                          page: currentView,
+                          targetLabel: 'footer_whatsapp_ebs',
+                          whatsappNumber: campaign.whatsappContactPhone,
+                        });
+                      }}
                       className="text-[#F5C542] hover:underline"
                     >
                       {campaign.whatsappContactPhone}

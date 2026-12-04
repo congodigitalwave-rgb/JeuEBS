@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { ASSETS, CampaignConfig, DrawOutcome } from '../lib/defaults.ts';
+import { trackAppInteraction } from '../lib/firestore-service.ts';
 
 interface ResultViewProps {
   outcome: DrawOutcome;
@@ -93,6 +94,13 @@ export function ResultView({
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => {
+                void trackAppInteraction({
+                  eventType: 'whatsapp_contact_click',
+                  page: 'result',
+                  targetLabel: `Contact WhatsApp résultat (Non gagnant - Boîte ${outcome.boxNumber})`,
+                });
+              }}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-semibold text-sm transition-colors"
             >
               <PhoneCall className="w-4 h-4" />
@@ -213,6 +221,13 @@ export function ResultView({
             href={winnerWhatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => {
+              void trackAppInteraction({
+                eventType: 'whatsapp_contact_click',
+                page: 'result',
+                targetLabel: `Contact WhatsApp Gagnant (${autoClaimRef || outcome.referenceCode})`,
+              });
+            }}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white font-display font-extrabold text-sm sm:text-base shadow-xl transition-colors"
           >
             <MessageCircle className="w-5 h-5" />

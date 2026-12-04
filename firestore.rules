@@ -276,6 +276,31 @@ service cloud.firestore {
       && data.createdAt is timestamp;
     }
 
+    function isValidInteractionEvent(data) {
+      return data.keys().hasAll([
+        'visitorId', 'eventType', 'page', 'country', 'deviceType', 'whatsappNumber', 'targetLabel', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'visitorId', 'eventType', 'page', 'country', 'deviceType', 'whatsappNumber', 'targetLabel', 'createdAt'
+      ])
+      && data.visitorId is string && data.visitorId.size() >= 6 && data.visitorId.size() <= 80
+      && (
+        data.eventType == 'page_view' ||
+        data.eventType == 'gift_opened' ||
+        data.eventType == 'cta_participate_click' ||
+        data.eventType == 'whatsapp_share_click' ||
+        data.eventType == 'whatsapp_contact_click' ||
+        data.eventType == 'website_visit_click' ||
+        data.eventType == 'questionnaire_completed' ||
+        data.eventType == 'box_drawn'
+      )
+      && data.page is string && data.page.size() >= 1 && data.page.size() <= 60
+      && data.country is string && data.country.size() >= 2 && data.country.size() <= 80
+      && (data.deviceType == 'Mobile' || data.deviceType == 'Ordinateur')
+      && data.whatsappNumber is string && data.whatsappNumber.size() <= 32
+      && data.targetLabel is string && data.targetLabel.size() <= 160
+      && data.createdAt is timestamp;
+    }
+
     // 1. Public catalog / campaign rules (read-only for visitors, write for verified admins)
     match /campaigns/{campaignId} {
       allow get: if isValidId(campaignId);
@@ -388,6 +413,16 @@ service cloud.firestore {
       allow get, list: if isAdmin();
       allow create: if isAdmin() && isValidId(logId) && isValidAuditLog(incoming()) && incoming().createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    // 4. Interaction & Analytics Tracking (public append-only with strict schema; read/delete admin-only)
+    match /interaction_events/{eventId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(eventId)
+        && isValidInteractionEvent(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
     }
   }
 }

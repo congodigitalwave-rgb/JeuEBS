@@ -198,6 +198,34 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["actorUid", "actorEmail", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    },
+    "InteractionEvent": {
+      "title": "InteractionEvent",
+      "description": "Événement d'interaction et de fréquentation (vues, clics WhatsApp, visites site web, pays et appareil).",
+      "type": "object",
+      "properties": {
+        "visitorId": { "type": "string", "minLength": 6, "maxLength": 80 },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "page_view",
+            "gift_opened",
+            "cta_participate_click",
+            "whatsapp_share_click",
+            "whatsapp_contact_click",
+            "website_visit_click",
+            "questionnaire_completed",
+            "box_drawn"
+          ]
+        },
+        "page": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "deviceType": { "type": "string", "enum": ["Mobile", "Ordinateur"] },
+        "whatsappNumber": { "type": "string", "maxLength": 32 },
+        "targetLabel": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["visitorId", "eventType", "page", "country", "deviceType", "createdAt"]
     }
   },
   "firestore": {
@@ -244,6 +272,10 @@
     "/audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
       "description": "Historique des actions administratives."
+    },
+    "/interaction_events/{eventId}": {
+      "schema": { "$ref": "#/entities/InteractionEvent" },
+      "description": "Journal des vues et interactions utilisateurs (vues, clics WhatsApp, pays, appareil)."
     }
   }
 }
