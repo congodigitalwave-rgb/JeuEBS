@@ -10,6 +10,7 @@ import { ResultView } from './components/ResultView.tsx';
 import { RulesView } from './components/RulesView.tsx';
 import { AdminDashboardView } from './components/AdminDashboardView.tsx';
 import { PaperRainBackground } from './components/PaperRainBackground.tsx';
+import { FireworksBurstOverlay } from './components/FireworksBurstOverlay.tsx';
 import { FestiveWelcomeModal } from './components/FestiveWelcomeModal.tsx';
 import { FloatingWhatsappShareButton } from './components/FloatingWhatsappShareButton.tsx';
 import {
@@ -40,6 +41,7 @@ export default function App() {
   const [drawOutcome, setDrawOutcome] = useState<DrawOutcome | null>(null);
   const [autoClaimRef, setAutoClaimRef] = useState<string | null>(null);
   const [showWelcome, setShowWelcome] = useState<boolean>(true);
+  const [fireworkTrigger, setFireworkTrigger] = useState<number>(1);
 
   const loadConfig = useCallback(async () => {
     try {
@@ -85,8 +87,18 @@ export default function App() {
             />
           )}
 
+          <FireworksBurstOverlay
+            triggerCount={fireworkTrigger}
+            className={
+              fireworkTrigger > 1
+                ? 'fixed inset-0 z-[55] pointer-events-none'
+                : 'fixed inset-0 z-[48] pointer-events-none'
+            }
+          />
+
           <FestiveWelcomeModal
             open={showWelcome}
+            onExplodeGift={() => setFireworkTrigger((c) => c + 1)}
             onContinue={() => setShowWelcome(false)}
             prizeBanner={campaign.featuredPrizeBanner}
           />
@@ -100,6 +112,7 @@ export default function App() {
           <main className="flex-1">
           {currentView === 'home' && (
             <HomeView
+              key={showWelcome ? 'home-preview' : 'home-revealed'}
               campaign={campaign}
               boxes={boxes}
               onStartParticipation={handleStartGame}
