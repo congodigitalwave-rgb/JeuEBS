@@ -237,14 +237,14 @@ export function HomeView({ campaign, boxes, onStartParticipation, onOpenRules }:
 
               {/* Shipping Carton Visual Card */}
               <div className="bg-[#0B2240]/95 border border-white/15 rounded-2xl overflow-hidden flex-1 flex flex-col">
-                <div className="relative h-48 sm:h-52 w-full bg-[#0A192F]">
+                <div className="relative aspect-[4/3] w-full bg-[#0A192F]">
                   {!imgFailed.carton ? (
                     <img
                       src={ASSETS.carton}
                       alt="Carton d'expédition EBS Fret Maritime 60 x 40 x 40 cm"
                       referrerPolicy="no-referrer"
                       onError={() => setImgFailed((prev) => ({ ...prev, carton: true }))}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover object-center"
                     />
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center text-slate-300 gap-2">
@@ -252,7 +252,7 @@ export function HomeView({ campaign, boxes, onStartParticipation, onOpenRules }:
                       <span className="text-sm font-medium">Carton EBS 60 × 40 × 40 cm</span>
                     </div>
                   )}
-                  <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0B2240] to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#0B2240]/70 to-transparent" />
                 </div>
                 <div className="p-5 flex items-center justify-between gap-4">
                   <div>

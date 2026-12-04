@@ -167,5 +167,5 @@ export const ASSETS = {
   heroShip: '/src/assets/images/hero_cargo_ship_1796396254504.jpg',
   boxClosed: '/src/assets/images/mystery_box_closed_1796396253826.jpg',
   boxOpen: '/src/assets/images/mystery_box_open_1796396254948.jpg',
-  carton: '/src/assets/images/ebs_shipping_carton_1796396256349.jpg',
+  carton: '/src/assets/images/ebs_carton_branded_1796401915547.jpg',
 };
