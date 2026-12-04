@@ -4,14 +4,18 @@ import { CampaignConfig, OFFICIAL_SHARE_URL } from '../lib/defaults.ts';
 
 interface FloatingWhatsappShareButtonProps {
   campaign: CampaignConfig;
+  variant?: 'floating' | 'inline';
 }
 
 export function FloatingWhatsappShareButton({
   campaign,
+  variant = 'floating',
 }: FloatingWhatsappShareButtonProps) {
   const shareText = `Je participe au Grand Jeu-Concours des fêtes de fin d’année 2026 ${campaign.title ? 'EBS FRET MARITIME' : ''} — Les 8 Boîtes Mystères ! Tentez de gagner ${campaign.featuredPrizeBanner.toLowerCase()} : ${OFFICIAL_SHARE_URL}`;
 
   const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+
+  const isFloating = variant === 'floating';
 
   return (
     <motion.a
@@ -19,11 +23,15 @@ export function FloatingWhatsappShareButton({
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Partager l'application sur WhatsApp à votre entourage pour avoir plus de chances de gagner"
-      initial={{ opacity: 0, y: 16 }}
+      initial={isFloating ? { opacity: 0, y: 16 } : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.3, delay: isFloating ? 0.2 : 0, ease: [0.16, 1, 0.3, 1] }}
       whileHover={{ y: -2, scale: 1.02 }}
-      className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 flex items-center gap-3 max-w-[290px] sm:max-w-xs px-4 py-2.5 rounded-2xl bg-[#15803D] hover:bg-[#166534] text-white border border-[#F5C542]/70 shadow-2xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C542]"
+      className={
+        isFloating
+          ? 'fixed bottom-[4.5rem] right-4 sm:bottom-[4.75rem] sm:right-6 z-30 flex items-center gap-3 max-w-[290px] sm:max-w-xs px-4 py-2.5 rounded-2xl bg-[#15803D] hover:bg-[#166534] text-white border border-[#F5C542]/70 shadow-2xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C542]'
+          : 'inline-flex items-center gap-3 w-full sm:w-auto max-w-sm px-5 py-3 rounded-2xl bg-[#15803D] hover:bg-[#166534] text-white border border-[#F5C542]/70 shadow-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C542]'
+      }
     >
       <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
         <svg

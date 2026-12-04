@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Ship, PackageCheck, Calendar, ArrowRight, FileText, PhoneCall, Gift } from 'lucide-react';
-import { ASSETS, CampaignConfig, MysteryBoxConfig } from '../lib/defaults.ts';
+import { Ship, PackageCheck, Calendar, ArrowRight, FileText, PhoneCall, Gift, Globe, ExternalLink } from 'lucide-react';
+import { ASSETS, CampaignConfig, MysteryBoxConfig, OFFICIAL_WEBSITE_URL } from '../lib/defaults.ts';
 import { EuFlagIcon, CongoFlagIcon } from './FlagIcons.tsx';
 
 interface HomeViewProps {
@@ -184,6 +184,19 @@ export function HomeView({ campaign, boxes, onStartParticipation, onOpenRules }:
                     <FileText className="w-4 h-4 text-[#F5C542]" />
                     Règlement officiel
                   </button>
+                </div>
+
+                <div>
+                  <a
+                    href={OFFICIAL_WEBSITE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 text-sm font-medium text-[#F5C542] hover:text-white transition-colors whitespace-nowrap"
+                  >
+                    <Globe className="w-4 h-4 shrink-0" />
+                    <span>En savoir plus sur notre société EBS</span>
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  </a>
                 </div>
               </div>
             </motion.div>

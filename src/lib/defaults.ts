@@ -160,6 +160,7 @@ export const DEFAULT_MYSTERY_BOXES: MysteryBoxConfig[] = [
 ];
 
 export const OFFICIAL_SHARE_URL = 'https://ebsquiz.netlify.app/';
+export const OFFICIAL_WEBSITE_URL = 'https://ebsfret.netlify.app/';
 
 export const ASSETS = {
   logo: '/assets/aistudio/IMG_20261122_171018_76267fa9.jpg',

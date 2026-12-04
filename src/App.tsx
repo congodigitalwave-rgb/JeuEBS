@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
+import { Globe } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { Navbar, AppView } from './components/Navbar.tsx';
 import { HomeView } from './components/HomeView.tsx';
@@ -15,6 +16,7 @@ import {
   ASSETS,
   DEFAULT_CAMPAIGN,
   DEFAULT_MYSTERY_BOXES,
+  OFFICIAL_WEBSITE_URL,
   CampaignConfig,
   MysteryBoxConfig,
   QuestionnaireData,
@@ -151,54 +153,76 @@ export default function App() {
           )}
         </main>
 
-        <footer className="relative z-10 bg-[#061529] text-slate-300 border-t border-white/10 py-8 px-4 sm:px-6">
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
-            <div className="flex items-center gap-3.5">
-              <div className="bg-white rounded-xl px-2 py-1 border border-[#D4AF37]/50 shrink-0">
-                <img
-                  src={ASSETS.logo}
-                  alt="Logo EBS Fret Maritime"
-                  referrerPolicy="no-referrer"
-                  className="h-9 w-auto object-contain"
-                />
+        <footer className="relative z-10 bg-[#061529] text-slate-300 border-t border-white/10 pt-8 pb-20 sm:pb-16 px-4 sm:px-6">
+          <div className="max-w-7xl mx-auto space-y-6">
+            {currentView !== 'admin' && (
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pb-6 border-b border-white/10">
+                <FloatingWhatsappShareButton campaign={campaign} variant="inline" />
+                <a
+                  href={OFFICIAL_WEBSITE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-3 w-full sm:w-auto max-w-sm px-5 py-3 rounded-2xl bg-[#0F4C81] hover:bg-[#135E9E] text-white border border-[#D4AF37]/60 shadow-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C542]"
+                >
+                  <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                    <Globe className="w-5 h-5 text-[#F5C542]" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 text-left leading-tight">
+                    <span className="block font-display font-bold text-xs sm:text-sm text-white">
+                      En savoir plus sur EBS
+                    </span>
+                    <span className="block text-[11px] text-slate-200 mt-0.5">
+                      Découvrir notre société sur ebsfret.netlify.app
+                    </span>
+                  </span>
+                </a>
               </div>
-              <div>
-                <p className="font-display font-bold text-white text-sm">EBS FRET MARITIME</p>
-                <p className="text-slate-400 mt-1">
-                  Fret maritime international Europe – République du Congo · WhatsApp :{' '}
-                  <a
-                    href={`https://wa.me/${campaign.whatsappContactPhone.replace(/[^0-9]/g, '')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#F5C542] hover:underline"
-                  >
-                    {campaign.whatsappContactPhone}
-                  </a>
-                </p>
+            )}
+
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
+              <div className="flex items-center gap-3.5">
+                <div className="bg-white rounded-xl px-2 py-1 border border-[#D4AF37]/50 shrink-0">
+                  <img
+                    src={ASSETS.logo}
+                    alt="Logo EBS Fret Maritime"
+                    referrerPolicy="no-referrer"
+                    className="h-9 w-auto object-contain"
+                  />
+                </div>
+                <div>
+                  <p className="font-display font-bold text-white text-sm">EBS FRET MARITIME</p>
+                  <p className="text-slate-400 mt-1">
+                    Fret maritime international Europe – République du Congo · WhatsApp :{' '}
+                    <a
+                      href={`https://wa.me/${campaign.whatsappContactPhone.replace(/[^0-9]/g, '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#F5C542] hover:underline"
+                    >
+                      {campaign.whatsappContactPhone}
+                    </a>
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="flex items-center gap-6">
-              <button
-                type="button"
-                onClick={() => navigate('rules')}
-                className="hover:text-white transition-colors cursor-pointer"
-              >
-                Règlement du jeu
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('admin')}
-                className="hover:text-white transition-colors cursor-pointer"
-              >
-                Espace Administrateur
-              </button>
+              <div className="flex items-center gap-6">
+                <button
+                  type="button"
+                  onClick={() => navigate('rules')}
+                  className="hover:text-white transition-colors cursor-pointer"
+                >
+                  Règlement du jeu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('admin')}
+                  className="hover:text-white transition-colors cursor-pointer"
+                >
+                  Espace Administrateur
+                </button>
+              </div>
             </div>
           </div>
         </footer>
-
-        {!showWelcome && currentView !== 'admin' && (
-          <FloatingWhatsappShareButton campaign={campaign} />
-        )}
       </div>
     </ErrorBoundary>
     </MotionConfig>
