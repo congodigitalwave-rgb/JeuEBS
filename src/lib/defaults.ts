@@ -159,6 +159,8 @@ export const DEFAULT_MYSTERY_BOXES: MysteryBoxConfig[] = [
   { id: 'box-8', boxNumber: 8, label: 'Boîte N° 8', subtitle: 'Coffre du Capitaine', rewardId: 'reward-carton-60x40x40', probabilityWeight: 16, isActive: true },
 ];
 
+export const OFFICIAL_SHARE_URL = 'https://ebsquiz.netlify.app/';
+
 export const ASSETS = {
   logo: '/assets/aistudio/IMG_20261122_171018_76267fa9.jpg',
   heroShip: '/src/assets/images/hero_cargo_ship_1796396254504.jpg',

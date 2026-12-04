@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowRight, Check, Copy, Share2, ShieldAlert, MessageCircle } from 'lucide-react';
-import { CampaignConfig } from '../lib/defaults.ts';
+import { CampaignConfig, OFFICIAL_SHARE_URL } from '../lib/defaults.ts';
 import { persistWhatsappShare } from '../lib/firestore-service.ts';
 
 interface WhatsappShareViewProps {
@@ -28,8 +28,7 @@ export function WhatsappShareView({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const officialUrl = typeof window !== 'undefined' ? window.location.origin : '';
-  const shareText = `Je viens de participer au Grand Jeu-Concours EBS FRET MARITIME — Les 8 Boîtes Mystères ! Tentez votre chance pour gagner 1 carton 60 × 40 × 40 cm gratuit pour un envoi vers la République du Congo : ${officialUrl}`;
+  const shareText = `Je viens de participer au Grand Jeu-Concours des fêtes de fin d’année 2026 EBS FRET MARITIME — Les 8 Boîtes Mystères ! Tentez votre chance pour gagner 1 carton 60 × 40 × 40 cm gratuit pour un envoi vers la République du Congo : ${OFFICIAL_SHARE_URL}`;
   const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 
   const handleCopy = async () => {

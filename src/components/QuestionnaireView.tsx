@@ -12,7 +12,12 @@ import {
   Check,
   ShieldAlert,
 } from 'lucide-react';
-import { CampaignConfig, EUROPEAN_COUNTRIES, QuestionnaireData } from '../lib/defaults.ts';
+import {
+  CampaignConfig,
+  EUROPEAN_COUNTRIES,
+  OFFICIAL_SHARE_URL,
+  QuestionnaireData,
+} from '../lib/defaults.ts';
 import {
   generateClientId,
   getClientFingerprint,
@@ -81,8 +86,7 @@ export function QuestionnaireView({
     return EUROPEAN_COUNTRIES.filter((c) => c.toLowerCase().includes(q));
   }, [countrySearch]);
 
-  const officialUrl = typeof window !== 'undefined' ? window.location.origin : '';
-  const shareText = `Je viens de participer au Grand Jeu-Concours EBS FRET MARITIME — Les 8 Boîtes Mystères ! Tentez votre chance pour gagner 1 carton 60 × 40 × 40 cm gratuit pour un envoi vers la République du Congo : ${officialUrl}`;
+  const shareText = `Je viens de participer au Grand Jeu-Concours des fêtes de fin d’année 2026 EBS FRET MARITIME — Les 8 Boîtes Mystères ! Tentez votre chance pour gagner 1 carton 60 × 40 × 40 cm gratuit pour un envoi vers la République du Congo : ${OFFICIAL_SHARE_URL}`;
   const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 
   const handleCopyShare = async () => {

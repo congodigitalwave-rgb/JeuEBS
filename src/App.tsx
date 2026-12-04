@@ -10,6 +10,7 @@ import { RulesView } from './components/RulesView.tsx';
 import { AdminDashboardView } from './components/AdminDashboardView.tsx';
 import { PaperRainBackground } from './components/PaperRainBackground.tsx';
 import { FestiveWelcomeModal } from './components/FestiveWelcomeModal.tsx';
+import { FloatingWhatsappShareButton } from './components/FloatingWhatsappShareButton.tsx';
 import {
   ASSETS,
   DEFAULT_CAMPAIGN,
@@ -194,6 +195,10 @@ export default function App() {
             </div>
           </div>
         </footer>
+
+        {!showWelcome && currentView !== 'admin' && (
+          <FloatingWhatsappShareButton campaign={campaign} />
+        )}
       </div>
     </ErrorBoundary>
     </MotionConfig>

@@ -182,7 +182,7 @@ export function FestiveWelcomeModal({
             </div>
 
             <p className="text-sm sm:text-base text-slate-700 leading-relaxed max-w-sm mx-auto mb-6">
-              Pour célébrer nos envois Europe – République du Congo, tentez de remporter{' '}
+              Pour célébrer les fêtes de fin d’année 2026, tentez de remporter{' '}
               <span className="font-bold text-[#0F4C81]">
                 {prizeBanner.toLowerCase()}
               </span>
