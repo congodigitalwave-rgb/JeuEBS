@@ -3,7 +3,11 @@ import { motion } from 'motion/react';
 import confetti from 'canvas-confetti';
 import { Gift, Sparkles, AlertCircle, Lock } from 'lucide-react';
 import { ASSETS, DrawOutcome, MysteryBoxConfig, QuestionnaireData } from '../lib/defaults.ts';
-import { persistGameSessionAndResult } from '../lib/firestore-service.ts';
+import {
+  persistGameSessionAndResult,
+  persistPrizeClaim,
+  persistWhatsappShare,
+} from '../lib/firestore-service.ts';
 
 interface MysteryBoxesViewProps {
   boxes: MysteryBoxConfig[];
@@ -16,7 +20,11 @@ interface MysteryBoxesViewProps {
   } | null;
   campaignId: string;
   onRequireQuestionnaire: () => void;
-  onDrawCompleted: (outcome: DrawOutcome, resultId: string) => void;
+  onDrawCompleted: (
+    outcome: DrawOutcome,
+    resultId: string,
+    autoClaimRef: string | null,
+  ) => void;
 }
 
 export function MysteryBoxesView({
@@ -38,17 +46,17 @@ export function MysteryBoxesView({
           <div className="w-12 h-12 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/40 flex items-center justify-center text-[#F5C542] mx-auto mb-4">
             <Lock className="w-6 h-6" />
           </div>
-          <h2 className="font-display text-2xl font-bold">Questionnaire requis</h2>
+          <h2 className="font-display text-2xl font-bold">Informations requises</h2>
           <p className="text-sm text-slate-300 leading-relaxed mt-2 mb-6">
-            Veuillez d’abord répondre au questionnaire de participation en 4 questions pour
-            débloquer votre sélection parmi les 8 Boîtes Mystères.
+            Veuillez d’abord remplir toutes les informations requises dans le formulaire de
+            participation pour débloquer les 8 Boîtes Mystères et découvrir votre résultat.
           </p>
           <button
             type="button"
             onClick={onRequireQuestionnaire}
             className="w-full py-3.5 px-6 rounded-full bg-[#D4AF37] hover:bg-[#E5C158] text-[#061529] font-display font-bold text-sm transition-colors cursor-pointer"
           >
-            Remplir le questionnaire
+            Remplir les informations
           </button>
         </div>
       </div>
@@ -97,6 +105,36 @@ export function MysteryBoxesView({
         outcome,
       });
 
+      if (session.answers.shareDeclared) {
+        await persistWhatsappShare({
+          participantId: session.participantId,
+          resultId,
+          participationNumber: session.participationNumber,
+          declaredContactsCount: session.answers.declaredContactsCount,
+          proofNote: session.answers.shareProofNote,
+        });
+      }
+
+      let autoClaimRef: string | null = null;
+      if (outcome.won) {
+        await persistPrizeClaim({
+          referenceCode: outcome.referenceCode,
+          participantId: session.participantId,
+          resultId,
+          campaignId,
+          participationNumber: session.participationNumber,
+          fullName: session.answers.fullName,
+          whatsappNumber: session.answers.whatsappNumber,
+          country: session.answers.q3EuropeanCountry,
+          city: session.answers.city,
+          email: session.answers.email,
+          rewardTitle: outcome.rewardTitle,
+          drawSignature: outcome.drawSignature,
+          shareDeclared: session.answers.shareDeclared,
+        });
+        autoClaimRef = outcome.referenceCode;
+      }
+
       await new Promise((resolve) => setTimeout(resolve, 900));
 
       if (outcome.won) {
@@ -114,7 +152,7 @@ export function MysteryBoxesView({
 
       setStage('done');
       await new Promise((resolve) => setTimeout(resolve, 450));
-      onDrawCompleted(outcome, resultId);
+      onDrawCompleted(outcome, resultId, autoClaimRef);
     } catch (err) {
       console.error('Error during box draw:', err);
       setStage('idle');
@@ -128,7 +166,8 @@ export function MysteryBoxesView({
       <div className="max-w-6xl mx-auto">
         <div className="text-center max-w-2xl mx-auto mb-10">
           <p className="font-mono-tabular text-xs sm:text-sm text-[#F5C542] mb-2">
-            Participation : {session.participationNumber} · {session.answers.q3EuropeanCountry}
+            {session.answers.fullName} · {session.participationNumber} ·{' '}
+            {session.answers.q3EuropeanCountry}
           </p>
           <h1
             className="font-display font-extrabold text-white tracking-tight"
@@ -137,7 +176,7 @@ export function MysteryBoxesView({
             À VOUS DE JOUER !
           </h1>
           <p className="text-slate-300 text-base sm:text-lg mt-2">
-            Choisissez une seule boîte parmi les huit pour découvrir votre récompense.
+            Choisissez une seule boîte parmi les huit pour découvrir si vous avez gagné.
           </p>
         </div>
 
@@ -148,7 +187,6 @@ export function MysteryBoxesView({
           </div>
         )}
 
-        {/* 8 Boxes Grid: 2 columns on mobile, 2 rows of 4 on desktop */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {boxes.slice(0, 8).map((box) => {
             const isSelected = selectedBox === box.boxNumber;

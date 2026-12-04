@@ -1,14 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import confetti from 'canvas-confetti';
-import { ArrowRight, FileText, Gift, PhoneCall, RotateCcw, ShieldCheck } from 'lucide-react';
+import {
+  CheckCircle2,
+  FileText,
+  Gift,
+  MessageCircle,
+  PhoneCall,
+  RotateCcw,
+  ShieldCheck,
+} from 'lucide-react';
 import { ASSETS, CampaignConfig, DrawOutcome } from '../lib/defaults.ts';
 
 interface ResultViewProps {
   outcome: DrawOutcome;
   participationNumber: string;
+  participantName: string;
+  autoClaimRef: string | null;
   campaign: CampaignConfig;
-  onClaimPrize: () => void;
   onOpenRules: () => void;
   onBackHome: () => void;
 }
@@ -16,8 +25,9 @@ interface ResultViewProps {
 export function ResultView({
   outcome,
   participationNumber,
+  participantName,
+  autoClaimRef,
   campaign,
-  onClaimPrize,
   onOpenRules,
   onBackHome,
 }: ResultViewProps) {
@@ -38,7 +48,10 @@ export function ResultView({
     }
   }, [outcome.won]);
 
-  const whatsappUrl = `https://wa.me/${campaign.whatsappContactPhone.replace(/[^0-9]/g, '')}`;
+  const cleanPhone = campaign.whatsappContactPhone.replace(/[^0-9]/g, '');
+  const whatsappUrl = `https://wa.me/${cleanPhone}`;
+  const winnerWaText = `Bonjour EBS FRET MARITIME, je viens de gagner au Grand Jeu-Concours !\nRéférence de réclamation : ${autoClaimRef || outcome.referenceCode}\nNuméro de participation : ${participationNumber}\nNom : ${participantName}`;
+  const winnerWhatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(winnerWaText)}`;
 
   if (!outcome.won) {
     return (
@@ -58,7 +71,7 @@ export function ResultView({
           </p>
 
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#061529] mt-2">
-            Résultat de votre tirage
+            Résultat de votre tirage — Non gagnant
           </h1>
 
           <p className="text-slate-700 text-base leading-relaxed mt-4">
@@ -69,8 +82,8 @@ export function ResultView({
           <div className="mt-6 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-600 text-left space-y-2">
             <p className="font-semibold text-[#061529]">Conditions du concours</p>
             <p>
-              Chaque participant dispose d’une tentative conformément au règlement officiel. Besoin
-              d’expédier un colis entre l’Europe et la République du Congo ? Contactez notre équipe
+              Votre participation ({participationNumber}) a bien été enregistrée. Besoin d’expédier
+              un colis entre l’Europe et la République du Congo ? Contactez notre équipe
               directement sur WhatsApp.
             </p>
           </div>
@@ -170,27 +183,49 @@ export function ResultView({
           </div>
         </div>
 
-        <div className="bg-[#061529]/80 border border-white/10 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-7 text-xs text-slate-300">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#22C55E] shrink-0" />
-            <span>
-              Tirage certifié côté serveur · Réf. provisoire{' '}
-              <strong className="font-mono-tabular text-white">{outcome.referenceCode}</strong>
-            </span>
+        <div className="bg-[#061529] border border-[#22C55E]/40 rounded-xl p-5 mb-7 space-y-3">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-[#22C55E] shrink-0 mt-0.5" />
+            <div className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              <p className="font-semibold text-white">
+                Réclamation enregistrée — En attente de vérification
+              </p>
+              <p className="mt-1">
+                Votre demande a été enregistrée automatiquement avec vos coordonnées ({participantName}).
+                Conservez votre numéro de référence :{' '}
+                <strong className="font-mono-tabular text-[#F5C542]">
+                  {autoClaimRef || outcome.referenceCode}
+                </strong>
+              </p>
+            </div>
           </div>
-          <span className="font-mono-tabular text-slate-400">
-            Sig: {outcome.drawSignature.slice(0, 14)}…
-          </span>
+          <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-white/10">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-[#22C55E]" />
+              Tirage certifié côté serveur
+            </span>
+            <span className="font-mono-tabular">Sig: {outcome.drawSignature.slice(0, 14)}…</span>
+          </div>
         </div>
 
-        <div className="text-center">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <a
+            href={winnerWhatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white font-display font-extrabold text-sm sm:text-base shadow-xl transition-colors"
+          >
+            <MessageCircle className="w-5 h-5" />
+            <span>CONTACTER EBS SUR WHATSAPP ({campaign.whatsappContactPhone})</span>
+          </a>
+
           <button
             type="button"
-            onClick={onClaimPrize}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-10 py-4 rounded-full bg-gradient-to-r from-[#D4AF37] via-[#F5C542] to-[#D4AF37] text-[#061529] font-display font-extrabold text-base shadow-xl hover:brightness-105 transition-all cursor-pointer"
+            onClick={onBackHome}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-4 rounded-full border border-white/20 text-white hover:bg-white/10 font-medium text-sm transition-colors cursor-pointer"
           >
-            <span>RÉCLAMER MON CADEAU</span>
-            <ArrowRight className="w-5 h-5" />
+            <RotateCcw className="w-4 h-4" />
+            Accueil
           </button>
         </div>
       </motion.div>

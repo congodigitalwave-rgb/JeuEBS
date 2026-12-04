@@ -19,7 +19,7 @@ export function Navbar({ currentView, onNavigate, onStartGame }: NavbarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 h-16 bg-[#061529]/95 backdrop-blur-md border-b border-white/10 text-white">
+    <header className="sticky top-0 z-30 h-16 bg-[#061529]/95 backdrop-blur-md border-b border-white/10 text-white">
       <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
         {/* Zone 1: Brand wordmark + logo */}
         <button

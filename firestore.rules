@@ -114,19 +114,28 @@ service cloud.firestore {
 
     function isValidParticipant(data) {
       return data.keys().hasAll([
-        'participationNumber', 'campaignId', 'europeanCountry', 'knowsEbs',
-        'isCongolese', 'hasSentBefore', 'consentGiven', 'fingerprintHash', 'createdAt'
+        'participationNumber', 'campaignId', 'fullName', 'whatsappNumber',
+        'europeanCountry', 'city', 'email', 'knowsEbs',
+        'isCongolese', 'hasSentBefore', 'shareDeclared', 'consentGiven',
+        'fingerprintHash', 'createdAt'
       ]) && data.keys().hasOnly([
-        'participationNumber', 'campaignId', 'europeanCountry', 'knowsEbs',
-        'isCongolese', 'hasSentBefore', 'consentGiven', 'fingerprintHash', 'createdAt'
+        'participationNumber', 'campaignId', 'fullName', 'whatsappNumber',
+        'europeanCountry', 'city', 'email', 'knowsEbs',
+        'isCongolese', 'hasSentBefore', 'shareDeclared', 'consentGiven',
+        'fingerprintHash', 'createdAt'
       ])
       && data.participationNumber is string && data.participationNumber.size() >= 5 && data.participationNumber.size() <= 40
       && data.participationNumber.matches('^EBS-[A-Z0-9\\-]+$')
       && data.campaignId is string && isValidId(data.campaignId)
+      && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+      && data.whatsappNumber is string && data.whatsappNumber.size() >= 6 && data.whatsappNumber.size() <= 32
       && data.europeanCountry is string && data.europeanCountry.size() >= 2 && data.europeanCountry.size() <= 80
+      && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+      && data.email is string && data.email.size() <= 140
       && data.knowsEbs is bool
       && data.isCongolese is bool
       && data.hasSentBefore is bool
+      && data.shareDeclared is bool
       && data.consentGiven == true
       && data.fingerprintHash is string && data.fingerprintHash.size() >= 8 && data.fingerprintHash.size() <= 128
       && data.createdAt is timestamp;
@@ -336,7 +345,7 @@ service cloud.firestore {
         && isValidWhatsappShare(incoming())
         && incoming().verificationStatus == 'pending'
         && incoming().createdAt == request.time
-        && exists(/databases/$(database)/documents/game_results/$(incoming().resultId));
+        && exists(/databases/$(database)/documents/participants/$(incoming().participantId));
       allow update: if isAdmin()
         && isValidId(shareId)
         && isValidWhatsappShare(incoming())

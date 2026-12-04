@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { Navbar, AppView } from './components/Navbar.tsx';
 import { HomeView } from './components/HomeView.tsx';
 import { QuestionnaireView } from './components/QuestionnaireView.tsx';
 import { MysteryBoxesView } from './components/MysteryBoxesView.tsx';
 import { ResultView } from './components/ResultView.tsx';
-import { WhatsappShareView } from './components/WhatsappShareView.tsx';
-import { ClaimFormView } from './components/ClaimFormView.tsx';
 import { RulesView } from './components/RulesView.tsx';
 import { AdminDashboardView } from './components/AdminDashboardView.tsx';
+import { PaperRainBackground } from './components/PaperRainBackground.tsx';
+import { FestiveWelcomeModal } from './components/FestiveWelcomeModal.tsx';
 import {
   ASSETS,
   DEFAULT_CAMPAIGN,
@@ -34,8 +35,8 @@ export default function App() {
   const [boxes, setBoxes] = useState<MysteryBoxConfig[]>(DEFAULT_MYSTERY_BOXES);
   const [activeSession, setActiveSession] = useState<ActiveSession | null>(null);
   const [drawOutcome, setDrawOutcome] = useState<DrawOutcome | null>(null);
-  const [resultId, setResultId] = useState<string>('');
-  const [shareDeclared, setShareDeclared] = useState<boolean>(false);
+  const [autoClaimRef, setAutoClaimRef] = useState<string | null>(null);
+  const [showWelcome, setShowWelcome] = useState<boolean>(true);
 
   const loadConfig = useCallback(async () => {
     try {
@@ -67,15 +68,33 @@ export default function App() {
   };
 
   return (
-    <ErrorBoundary>
-      <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0A192F]">
-        <Navbar
-          currentView={currentView}
-          onNavigate={navigate}
-          onStartGame={handleStartGame}
-        />
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0A192F]">
+          {(currentView === 'home' || showWelcome) && (
+            <PaperRainBackground
+              className={
+                showWelcome
+                  ? 'fixed inset-0 z-[45] pointer-events-none'
+                  : 'fixed inset-0 z-[5] pointer-events-none'
+              }
+              densityMultiplier={showWelcome ? 1.25 : 1}
+            />
+          )}
 
-        <main className="flex-1">
+          <FestiveWelcomeModal
+            open={showWelcome}
+            onContinue={() => setShowWelcome(false)}
+            prizeBanner={campaign.featuredPrizeBanner}
+          />
+
+          <Navbar
+            currentView={currentView}
+            onNavigate={navigate}
+            onStartGame={handleStartGame}
+          />
+
+          <main className="flex-1">
           {currentView === 'home' && (
             <HomeView
               campaign={campaign}
@@ -87,7 +106,7 @@ export default function App() {
 
           {currentView === 'questionnaire' && (
             <QuestionnaireView
-              campaignId={campaign.id}
+              campaign={campaign}
               onBackHome={() => navigate('home')}
               onSessionReady={(session) => {
                 setActiveSession(session);
@@ -102,9 +121,9 @@ export default function App() {
               session={activeSession}
               campaignId={campaign.id}
               onRequireQuestionnaire={() => navigate('questionnaire')}
-              onDrawCompleted={(outcome, createdResultId) => {
+              onDrawCompleted={(outcome, _createdResultId, claimRef) => {
                 setDrawOutcome(outcome);
-                setResultId(createdResultId);
+                setAutoClaimRef(claimRef);
                 navigate('result');
               }}
             />
@@ -114,41 +133,10 @@ export default function App() {
             <ResultView
               outcome={drawOutcome}
               participationNumber={activeSession.participationNumber}
+              participantName={activeSession.answers.fullName}
+              autoClaimRef={autoClaimRef}
               campaign={campaign}
-              onClaimPrize={() => {
-                if (campaign.requireWhatsappShare) {
-                  navigate('whatsapp');
-                } else {
-                  navigate('claim');
-                }
-              }}
               onOpenRules={() => navigate('rules')}
-              onBackHome={() => navigate('home')}
-            />
-          )}
-
-          {currentView === 'whatsapp' && drawOutcome && activeSession && (
-            <WhatsappShareView
-              campaign={campaign}
-              participantId={activeSession.participantId}
-              resultId={resultId}
-              participationNumber={activeSession.participationNumber}
-              onCompleted={() => {
-                setShareDeclared(true);
-                navigate('claim');
-              }}
-            />
-          )}
-
-          {currentView === 'claim' && drawOutcome && activeSession && (
-            <ClaimFormView
-              campaign={campaign}
-              participantId={activeSession.participantId}
-              resultId={resultId}
-              participationNumber={activeSession.participationNumber}
-              defaultCountry={activeSession.answers.q3EuropeanCountry}
-              outcome={drawOutcome}
-              shareDeclared={shareDeclared}
               onBackHome={() => navigate('home')}
             />
           )}
@@ -162,7 +150,7 @@ export default function App() {
           )}
         </main>
 
-        <footer className="bg-[#061529] text-slate-300 border-t border-white/10 py-8 px-4 sm:px-6">
+        <footer className="relative z-10 bg-[#061529] text-slate-300 border-t border-white/10 py-8 px-4 sm:px-6">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
             <div className="flex items-center gap-3.5">
               <div className="bg-white rounded-xl px-2 py-1 border border-[#D4AF37]/50 shrink-0">
@@ -208,5 +196,6 @@ export default function App() {
         </footer>
       </div>
     </ErrorBoundary>
+    </MotionConfig>
   );
 }

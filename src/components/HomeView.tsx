@@ -67,10 +67,10 @@ export function HomeView({ campaign, boxes, onStartParticipation, onOpenRules }:
   const canParticipate = campaign.isActive && !countdown.expired;
 
   return (
-    <div className="bg-[#061529] text-white">
+    <div className="relative bg-[#061529] text-white">
       {/* SECTION 1: HERO MARITIME IMMERSIF */}
       <section className="relative overflow-hidden border-b border-white/10">
-        <div className="absolute inset-0">
+        <div className="absolute inset-0 z-0">
           {!imgFailed.hero ? (
             <img
               src={ASSETS.heroShip}
@@ -82,13 +82,18 @@ export function HomeView({ campaign, boxes, onStartParticipation, onOpenRules }:
           ) : (
             <div className="w-full h-full bg-gradient-to-br from-[#061529] via-[#0F4C81]/60 to-[#061529]" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#061529]/85 via-[#061529]/70 to-[#061529]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#061529]/85 via-[#061529]/68 to-[#061529]/95" />
         </div>
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-10 pb-16 lg:pt-14 lg:pb-20">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-10 pb-16 lg:pt-14 lg:pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
             {/* Left Column: Branding & Main Proposition */}
-            <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-7 flex flex-col justify-between space-y-6"
+            >
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center gap-4">
                   <div className="bg-white rounded-2xl px-3.5 py-2 border-2 border-[#D4AF37] shadow-lg shrink-0 flex items-center justify-center">
@@ -181,10 +186,15 @@ export function HomeView({ campaign, boxes, onStartParticipation, onOpenRules }:
                   </button>
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             {/* Right Column: Live Countdown + Carton & Ship Visual */}
-            <div className="lg:col-span-5 flex flex-col justify-between gap-5">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.48, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-5 flex flex-col justify-between gap-5"
+            >
               {/* Countdown Card */}
               <div className="bg-[#0B2240]/95 border border-white/15 rounded-2xl p-6">
                 <p className="text-xs font-medium text-slate-300 mb-3">
@@ -249,14 +259,15 @@ export function HomeView({ campaign, boxes, onStartParticipation, onOpenRules }:
                   </a>
                 </div>
               </div>
-            </div>
+            </motion.div>
           </div>
         </div>
       </section>
 
       {/* SECTION 2: LES 8 BOÎTES MYSTÈRES (APERÇU INTERACTIF) */}
-      <section className="py-16 lg:py-20 bg-gradient-to-b from-[#061529] to-[#0A1E3B]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+      <section className="relative overflow-hidden py-16 lg:py-20">
+        <div className="absolute inset-0 z-0 bg-gradient-to-b from-[#061529] to-[#0A1E3B]" />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <p className="text-xs font-semibold tracking-wider text-[#F5C542] mb-2">
               EXPÉRIENCE INTERACTIVE
@@ -280,9 +291,11 @@ export function HomeView({ campaign, boxes, onStartParticipation, onOpenRules }:
                 type="button"
                 disabled={!canParticipate}
                 onClick={onStartParticipation}
-                whileHover={canParticipate ? { y: -4 } : undefined}
-                transition={{ duration: 0.18 }}
-                className="group relative bg-[#0B2240] border border-[#D4AF37]/30 hover:border-[#F5C542] rounded-2xl p-4 text-left transition-all shadow-lg hover:shadow-[#D4AF37]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C542]"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.38, delay: 0.05 * index, ease: [0.16, 1, 0.3, 1] }}
+                whileHover={canParticipate ? { y: -4, scale: 1.015 } : undefined}
+                className="group relative bg-[#0B2240]/95 border border-[#D4AF37]/30 hover:border-[#F5C542] rounded-2xl p-4 text-left transition-all shadow-lg hover:shadow-[#D4AF37]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C542]"
               >
                 <div className="flex items-center justify-between mb-3">
                   <span className="font-mono-tabular text-sm font-bold text-[#F5C542]">
@@ -343,8 +356,9 @@ export function HomeView({ campaign, boxes, onStartParticipation, onOpenRules }:
       </section>
 
       {/* SECTION 3: COMMENT ÇA MARCHE (ÉTAPES CLAIRES) */}
-      <section className="py-14 bg-[#F8FAFC] text-[#0A192F] border-t border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+      <section className="relative overflow-hidden py-14 text-[#0A192F] border-t border-slate-200">
+        <div className="absolute inset-0 z-0 bg-[#F8FAFC]" />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
           <div className="max-w-2xl mb-10">
             <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#061529]">
               Votre parcours en 4 étapes simples

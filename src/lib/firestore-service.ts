@@ -30,10 +30,15 @@ export interface ParticipantRecord {
   id: string;
   participationNumber: string;
   campaignId: string;
+  fullName: string;
+  whatsappNumber: string;
   europeanCountry: string;
+  city: string;
+  email: string;
   knowsEbs: boolean;
   isCongolese: boolean;
   hasSentBefore: boolean;
+  shareDeclared: boolean;
   consentGiven: boolean;
   fingerprintHash: string;
   createdAt: string;
@@ -229,10 +234,15 @@ export async function persistParticipantAndAnswers(params: {
     await setDoc(doc(db, 'participants', participantId), {
       participationNumber,
       campaignId,
+      fullName: answers.fullName.trim().slice(0, 120),
+      whatsappNumber: answers.whatsappNumber.trim().slice(0, 32),
       europeanCountry: answers.q3EuropeanCountry,
+      city: answers.city.trim().slice(0, 80),
+      email: answers.email.trim().slice(0, 140),
       knowsEbs: answers.q1KnowsEbs === 'Oui',
       isCongolese: answers.q2IsCongolese === 'Oui',
       hasSentBefore: answers.q4PreviousShipment === 'Oui',
+      shareDeclared: answers.shareDeclared,
       consentGiven: true,
       fingerprintHash,
       createdAt: serverTimestamp(),
@@ -480,10 +490,15 @@ export async function fetchAdminDataset(): Promise<{
       id: d.id,
       participationNumber: String(d.data().participationNumber || ''),
       campaignId: String(d.data().campaignId || ''),
+      fullName: String(d.data().fullName || ''),
+      whatsappNumber: String(d.data().whatsappNumber || ''),
       europeanCountry: String(d.data().europeanCountry || ''),
+      city: String(d.data().city || ''),
+      email: String(d.data().email || ''),
       knowsEbs: Boolean(d.data().knowsEbs),
       isCongolese: Boolean(d.data().isCongolese),
       hasSentBefore: Boolean(d.data().hasSentBefore),
+      shareDeclared: Boolean(d.data().shareDeclared),
       consentGiven: Boolean(d.data().consentGiven),
       fingerprintHash: String(d.data().fingerprintHash || ''),
       createdAt: formatTs(d.data().createdAt),
@@ -746,10 +761,15 @@ export function exportParticipantsCsv(
   const headers = [
     'Numéro Participation',
     'Date',
+    'Nom et Prénom',
+    'Numéro WhatsApp',
     'Pays Européen',
+    'Ville',
+    'E-mail',
     'Connaît EBS',
     'Nationalité Congolaise',
     'Déjà envoyé colis',
+    'Partage WhatsApp déclaré',
     'Boîte choisie',
     'Résultat',
     'Lot attribué',
@@ -761,10 +781,15 @@ export function exportParticipantsCsv(
     return [
       p.participationNumber,
       p.createdAt,
+      p.fullName || '-',
+      p.whatsappNumber || '-',
       p.europeanCountry,
+      p.city || '-',
+      p.email || '-',
       ans ? ans.q1KnowsEbs : p.knowsEbs ? 'Oui' : 'Non',
       ans ? ans.q2IsCongolese : p.isCongolese ? 'Oui' : 'Non',
       ans ? ans.q4PreviousShipment : p.hasSentBefore ? 'Oui' : 'Non',
+      p.shareDeclared ? 'Oui' : 'Non',
       res ? `Boîte ${res.boxNumber}` : '-',
       res ? (res.won ? 'Gagnant' : 'Non gagnant') : 'En attente',
       res ? res.rewardTitle : '-',

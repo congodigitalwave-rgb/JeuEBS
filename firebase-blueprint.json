@@ -61,20 +61,25 @@
     },
     "Participant": {
       "title": "Participant",
-      "description": "Enregistrement d'un participant ayant consenti au traitement de ses réponses.",
+      "description": "Enregistrement d'un participant ayant consenti au traitement de ses réponses et coordonnées.",
       "type": "object",
       "properties": {
         "participationNumber": { "type": "string", "pattern": "^EBS-[A-Z0-9-]+$", "maxLength": 40 },
         "campaignId": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "whatsappNumber": { "type": "string", "minLength": 6, "maxLength": 32 },
         "europeanCountry": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 140 },
         "knowsEbs": { "type": "boolean" },
         "isCongolese": { "type": "boolean" },
         "hasSentBefore": { "type": "boolean" },
+        "shareDeclared": { "type": "boolean" },
         "consentGiven": { "type": "boolean" },
         "fingerprintHash": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["participationNumber", "campaignId", "europeanCountry", "knowsEbs", "isCongolese", "hasSentBefore", "consentGiven", "createdAt"]
+      "required": ["participationNumber", "campaignId", "fullName", "whatsappNumber", "europeanCountry", "city", "knowsEbs", "isCongolese", "hasSentBefore", "consentGiven", "createdAt"]
     },
     "QuestionnaireAnswer": {
       "title": "QuestionnaireAnswer",

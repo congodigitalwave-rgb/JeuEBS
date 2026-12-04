@@ -250,7 +250,12 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
         const q = searchTerm.trim().toLowerCase();
         const matchesNum = p.participationNumber.toLowerCase().includes(q);
         const matchesCountry = p.europeanCountry.toLowerCase().includes(q);
-        if (!matchesNum && !matchesCountry) return false;
+        const matchesName = p.fullName.toLowerCase().includes(q);
+        const matchesWhatsapp = p.whatsappNumber.toLowerCase().includes(q);
+        const matchesCity = p.city.toLowerCase().includes(q);
+        if (!matchesNum && !matchesCountry && !matchesName && !matchesWhatsapp && !matchesCity) {
+          return false;
+        }
       }
       return true;
     });
@@ -512,7 +517,9 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                   <tr>
                     <th className="py-3 px-4 font-semibold">N° Participation</th>
-                    <th className="py-3 px-4 font-semibold">Pays</th>
+                    <th className="py-3 px-4 font-semibold">Participant</th>
+                    <th className="py-3 px-4 font-semibold">WhatsApp</th>
+                    <th className="py-3 px-4 font-semibold">Pays / Ville</th>
                     <th className="py-3 px-4 font-semibold">Connaît EBS</th>
                     <th className="py-3 px-4 font-semibold">Congolais</th>
                     <th className="py-3 px-4 font-semibold">Déjà envoyé</th>
@@ -523,7 +530,7 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
                 <tbody className="divide-y divide-slate-100">
                   {filteredParticipants.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-slate-500">
+                      <td colSpan={9} className="py-8 text-center text-slate-500">
                         Aucun participant trouvé.
                       </td>
                     </tr>
@@ -535,7 +542,16 @@ export function AdminDashboardView({ onConfigUpdated }: AdminDashboardViewProps)
                           <td className="py-3 px-4 font-mono-tabular font-semibold text-[#061529]">
                             {p.participationNumber}
                           </td>
-                          <td className="py-3 px-4">{p.europeanCountry}</td>
+                          <td className="py-3 px-4 font-medium text-[#061529]">
+                            {p.fullName || '-'}
+                          </td>
+                          <td className="py-3 px-4 font-mono-tabular">
+                            {p.whatsappNumber || '-'}
+                          </td>
+                          <td className="py-3 px-4">
+                            {p.europeanCountry}
+                            {p.city ? ` (${p.city})` : ''}
+                          </td>
                           <td className="py-3 px-4">{p.knowsEbs ? 'Oui' : 'Non'}</td>
                           <td className="py-3 px-4">{p.isCongolese ? 'Oui' : 'Non'}</td>
                           <td className="py-3 px-4">{p.hasSentBefore ? 'Oui' : 'Non'}</td>

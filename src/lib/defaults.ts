@@ -47,6 +47,13 @@ export interface QuestionnaireData {
   q2IsCongolese: 'Oui' | 'Non';
   q3EuropeanCountry: string;
   q4PreviousShipment: 'Oui' | 'Non';
+  fullName: string;
+  whatsappNumber: string;
+  city: string;
+  email: string;
+  shareDeclared: boolean;
+  declaredContactsCount: number;
+  shareProofNote: string;
   consentAccepted: boolean;
 }
 
