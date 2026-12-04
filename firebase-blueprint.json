@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Configuration officielle de la campagne Grand Jeu-Concours EBS Fret Maritime.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "subtitle": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "isActive": { "type": "boolean" },
+        "singleAttemptPerUser": { "type": "boolean" },
+        "requireWhatsappShare": { "type": "boolean" },
+        "whatsappShareTargetCount": { "type": "number" },
+        "globalWinRatePercent": { "type": "number" },
+        "featuredPrizeBanner": { "type": "string", "maxLength": 200 },
+        "whatsappContactPhone": { "type": "string", "maxLength": 40 },
+        "rulesOrganizer": { "type": "string", "maxLength": 2000 },
+        "rulesEligibility": { "type": "string", "maxLength": 2000 },
+        "rulesDates": { "type": "string", "maxLength": 1000 },
+        "rulesSelectionMethod": { "type": "string", "maxLength": 2000 },
+        "rulesRewards": { "type": "string", "maxLength": 2000 },
+        "rulesUsageConditions": { "type": "string", "maxLength": 2000 },
+        "rulesClaimProcess": { "type": "string", "maxLength": 2000 },
+        "rulesDataProtection": { "type": "string", "maxLength": 2500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "startDate", "endDate", "isActive", "singleAttemptPerUser", "requireWhatsappShare", "whatsappShareTargetCount", "globalWinRatePercent"]
+    },
+    "Reward": {
+      "title": "Reward",
+      "description": "Lot configurable du concours (ex. Carton 60 x 40 x 40 cm gratuit).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 600 },
+        "dimensions": { "type": "string", "maxLength": 80 },
+        "totalQuantity": { "type": "number" },
+        "remainingQuantity": { "type": "number" },
+        "isWinning": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "totalQuantity", "remainingQuantity", "isWinning", "isActive"]
+    },
+    "MysteryBox": {
+      "title": "MysteryBox",
+      "description": "Configuration d'une des 8 boîtes mystères numérotées de 1 à 8.",
+      "type": "object",
+      "properties": {
+        "boxNumber": { "type": "number" },
+        "label": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "subtitle": { "type": "string", "maxLength": 140 },
+        "rewardId": { "type": "string", "maxLength": 128 },
+        "probabilityWeight": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["boxNumber", "label", "rewardId", "probabilityWeight", "isActive"]
+    },
+    "Participant": {
+      "title": "Participant",
+      "description": "Enregistrement d'un participant ayant consenti au traitement de ses réponses.",
+      "type": "object",
+      "properties": {
+        "participationNumber": { "type": "string", "pattern": "^EBS-[A-Z0-9-]+$", "maxLength": 40 },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "europeanCountry": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "knowsEbs": { "type": "boolean" },
+        "isCongolese": { "type": "boolean" },
+        "hasSentBefore": { "type": "boolean" },
+        "consentGiven": { "type": "boolean" },
+        "fingerprintHash": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participationNumber", "campaignId", "europeanCountry", "knowsEbs", "isCongolese", "hasSentBefore", "consentGiven", "createdAt"]
+    },
+    "QuestionnaireAnswer": {
+      "title": "QuestionnaireAnswer",
+      "description": "Réponses détaillées au questionnaire de participation en 4 questions.",
+      "type": "object",
+      "properties": {
+        "participantId": { "type": "string", "maxLength": 128 },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "q1KnowsEbs": { "type": "string", "enum": ["Oui", "Non"] },
+        "q2IsCongolese": { "type": "string", "enum": ["Oui", "Non"] },
+        "q3EuropeanCountry": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "q4PreviousShipment": { "type": "string", "enum": ["Oui", "Non"] },
+        "consentAccepted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantId", "campaignId", "q1KnowsEbs", "q2IsCongolese", "q3EuropeanCountry", "q4PreviousShipment", "consentAccepted", "createdAt"]
+    },
+    "GameSession": {
+      "title": "GameSession",
+      "description": "Session de jeu liée à un participant et un jeton serveur.",
+      "type": "object",
+      "properties": {
+        "participantId": { "type": "string", "maxLength": 128 },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "participationNumber": { "type": "string", "maxLength": 40 },
+        "selectedBoxNumber": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantId", "campaignId", "participationNumber", "selectedBoxNumber", "status", "createdAt"]
+    },
+    "GameResult": {
+      "title": "GameResult",
+      "description": "Résultat officiel du tirage signé cryptographiquement par le serveur.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "participantId": { "type": "string", "maxLength": 128 },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "participationNumber": { "type": "string", "maxLength": 40 },
+        "europeanCountry": { "type": "string", "maxLength": 80 },
+        "boxNumber": { "type": "number" },
+        "won": { "type": "boolean" },
+        "rewardId": { "type": "string", "maxLength": 128 },
+        "rewardTitle": { "type": "string", "maxLength": 160 },
+        "drawSignature": { "type": "string", "minLength": 32, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "participantId", "campaignId", "participationNumber", "boxNumber", "won", "rewardId", "rewardTitle", "drawSignature", "createdAt"]
+    },
+    "WhatsappShare": {
+      "title": "WhatsappShare",
+      "description": "Déclaration de partage WhatsApp par le participant.",
+      "type": "object",
+      "properties": {
+        "participantId": { "type": "string", "maxLength": 128 },
+        "resultId": { "type": "string", "maxLength": 128 },
+        "participationNumber": { "type": "string", "maxLength": 40 },
+        "declaredContactsCount": { "type": "number" },
+        "proofNote": { "type": "string", "maxLength": 400 },
+        "verificationStatus": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantId", "resultId", "participationNumber", "declaredContactsCount", "verificationStatus", "createdAt"]
+    },
+    "PrizeClaim": {
+      "title": "PrizeClaim",
+      "description": "Demande de réclamation d'un lot gagné soumise à vérification administrative.",
+      "type": "object",
+      "properties": {
+        "referenceCode": { "type": "string", "pattern": "^CLM-[A-Z0-9-]+$", "maxLength": 40 },
+        "participantId": { "type": "string", "maxLength": 128 },
+        "resultId": { "type": "string", "maxLength": 128 },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "participationNumber": { "type": "string", "maxLength": 40 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "whatsappNumber": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 140 },
+        "rewardTitle": { "type": "string", "maxLength": 160 },
+        "drawSignature": { "type": "string", "minLength": 32, "maxLength": 128 },
+        "consentGiven": { "type": "boolean" },
+        "shareDeclared": { "type": "boolean" },
+        "claimStatus": { "type": "string", "enum": ["pending_verification", "approved", "delivered", "rejected"] },
+        "adminNotes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceCode", "participantId", "resultId", "campaignId", "participationNumber", "fullName", "whatsappNumber", "country", "city", "rewardTitle", "drawSignature", "consentGiven", "claimStatus", "createdAt"]
+    },
+    "Administrator": {
+      "title": "Administrator",
+      "description": "Administrateur autorisé avec rôle et statut actif.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 140 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "moderator", "logistics"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "isActive", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Journal d'audit des modifications effectuées dans l'espace administrateur.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 140 },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetCollection": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/Campaign" },
+      "description": "Configuration publique et paramètres administrables de la campagne."
+    },
+    "/rewards/{rewardId}": {
+      "schema": { "$ref": "#/entities/Reward" },
+      "description": "Catalogue des lots et états de stock."
+    },
+    "/mystery_boxes/{boxId}": {
+      "schema": { "$ref": "#/entities/MysteryBox" },
+      "description": "Configuration des 8 boîtes mystères (numéros 1 à 8, probabilités, récompenses)."
+    },
+    "/participants/{participantId}": {
+      "schema": { "$ref": "#/entities/Participant" },
+      "description": "Participants ayant accepté le règlement et le consentement."
+    },
+    "/questionnaire_answers/{answerId}": {
+      "schema": { "$ref": "#/entities/QuestionnaireAnswer" },
+      "description": "Réponses au questionnaire de participation en 4 étapes."
+    },
+    "/game_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/GameSession" },
+      "description": "Sessions de tirage."
+    },
+    "/game_results/{resultId}": {
+      "schema": { "$ref": "#/entities/GameResult" },
+      "description": "Résultats signés des tirages."
+    },
+    "/whatsapp_shares/{shareId}": {
+      "schema": { "$ref": "#/entities/WhatsappShare" },
+      "description": "Suivi des déclarations de partage WhatsApp."
+    },
+    "/prize_claims/{claimId}": {
+      "schema": { "$ref": "#/entities/PrizeClaim" },
+      "description": "Demandes de réclamation de lots (PII isolée, lecture admin uniquement)."
+    },
+    "/administrators/{adminId}": {
+      "schema": { "$ref": "#/entities/Administrator" },
+      "description": "Liste des administrateurs et rôles RBAC."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Historique des actions administratives."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "EBS Fret Maritime — 8 Boîtes Mystères",
+  "description": "Grand Jeu-Concours officiel EBS Fret Maritime : choisissez l'une des 8 boîtes mystères et tentez de remporter un carton de 60 x 40 x 40 cm gratuit pour un envoi vers la République du Congo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

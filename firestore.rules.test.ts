@@ -1,0 +1,98 @@
+// Security test matrix validating the Dirty Dozen payloads against firestore.rules invariants.
+// Intended for @firebase/rules-unit-testing when running the Firebase Emulator Suite.
+
+export const DIRTY_DOZEN_CASES = [
+  {
+    name: '1. Shadow Field Injection on participants',
+    collection: 'participants',
+    operation: 'create',
+    payload: {
+      participationNumber: 'EBS-2026-001',
+      campaignId: 'ebs-dec-2026',
+      europeanCountry: 'France',
+      knowsEbs: true,
+      isCongolese: true,
+      hasSentBefore: false,
+      consentGiven: true,
+      fingerprintHash: 'abcd1234efgh5678',
+      isAdmin: true,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '2. Oversized Document ID (>128 chars)',
+    collection: 'participants',
+    docId: 'x'.repeat(200),
+    operation: 'create',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '3. Unauthenticated Public Read of prize_claims',
+    collection: 'prize_claims',
+    operation: 'list',
+    auth: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '4. Email Spoofing Admin Bypass (email_verified=false)',
+    collection: 'prize_claims',
+    operation: 'list',
+    auth: { uid: 'attacker', token: { email: 'congodigitalwave@gmail.com', email_verified: false } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '5. Self-Assigned Admin Escalation',
+    collection: 'administrators',
+    operation: 'create',
+    auth: { uid: 'attacker', token: { email: 'attacker@example.com', email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '6. Fake Delivered Status on Claim Create',
+    collection: 'prize_claims',
+    operation: 'create',
+    payload: { claimStatus: 'delivered' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '7. Orphaned Prize Claim (missing resultId)',
+    collection: 'prize_claims',
+    operation: 'create',
+    payload: { resultId: 'nonexistent_result_999' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '8. Participant Without Consent',
+    collection: 'participants',
+    operation: 'create',
+    payload: { consentGiven: false },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '9. Client Timestamp Forgery on game_results',
+    collection: 'game_results',
+    operation: 'create',
+    payload: { createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '10. Mystery Box Probability Tampering by Visitor',
+    collection: 'mystery_boxes',
+    operation: 'update',
+    auth: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '11. Value Poisoning on Claim Update',
+    collection: 'prize_claims',
+    operation: 'update',
+    payload: { fullName: 'A'.repeat(500) },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '12. Audit Log Modification',
+    collection: 'audit_logs',
+    operation: 'delete',
+    expected: 'PERMISSION_DENIED',
+  },
+];
